@@ -1,13 +1,16 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe } from '../datos/libro';
+import { EditorTapa } from './editor-tapa';
 import { Libro3d } from './libro-3d';
+
+type Cara = 'tapa' | 'contratapa';
 
 @Component({
   selector: 'app-pagina-libro',
-  imports: [RouterLink, Barra, Libro3d],
+  imports: [RouterLink, Barra, Libro3d, EditorTapa],
   templateUrl: './pagina-libro.html',
   styleUrl: './pagina-libro.css',
 })
@@ -17,6 +20,8 @@ export class PaginaLibro {
   private readonly router = inject(Router);
   protected readonly cargando = signal(true);
   protected readonly quitando = signal(false);
+  protected readonly editando = signal<{ cara: Cara; archivo: File } | null>(null);
+  protected readonly libro3d = viewChild(Libro3d);
   protected readonly notas = [1, 2, 3, 4, 5];
   protected readonly libro = computed(() =>
     this.biblioteca.libros().find((l) => l.id === this.id()),
@@ -30,6 +35,25 @@ export class PaginaLibro {
       .cargar()
       .catch(() => undefined)
       .finally(() => this.cargando.set(false));
+  }
+
+  protected elegir(cara: Cara, entrada: HTMLInputElement): void {
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    if (archivo) this.editando.set({ cara, archivo });
+  }
+
+  protected async guardarTapa(l: Libro, imagen: Blob): Promise<void> {
+    const cara = this.editando()!.cara;
+    this.editando.set(null);
+    if (cara === 'tapa') await this.biblioteca.cambiarTapa(l, imagen);
+    else await this.biblioteca.actualizar(l.id, { contratapa: imagen });
+    this.libro3d()?.mostrar(cara);
+  }
+
+  protected restaurar(l: Libro): void {
+    void this.biblioteca.restaurarTapa(l);
+    this.libro3d()?.mostrar('tapa');
   }
 
   protected estado(l: Libro): string {

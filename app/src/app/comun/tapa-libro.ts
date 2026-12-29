@@ -1,5 +1,6 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { Libro } from '../datos/libro';
+import { urlDeBlob } from './url-de-blob';
 
 /** Tapa con un señalador que baja a medida que avanza la lectura. */
 @Component({
@@ -51,22 +52,6 @@ import { Libro } from '../datos/libro';
 })
 export class TapaLibro {
   readonly libro = input.required<Libro>();
-  private readonly tapa = computed(() => this.libro().tapa);
-  protected readonly url = signal<string | null>(null);
+  protected readonly url = urlDeBlob(computed(() => this.libro().tapa));
   protected readonly largo = computed(() => 12 + 88 * this.libro().avance);
-
-  constructor() {
-    const soltar = () => {
-      if (actual) URL.revokeObjectURL(actual);
-      actual = null;
-    };
-    let actual: string | null = null;
-    effect(() => {
-      const tapa = this.tapa();
-      soltar();
-      actual = tapa ? URL.createObjectURL(tapa) : null;
-      this.url.set(actual);
-    });
-    inject(DestroyRef).onDestroy(soltar);
-  }
 }

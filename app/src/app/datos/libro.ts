@@ -7,6 +7,10 @@ export interface Libro {
   autor: string;
   formato: Formato;
   tapa?: Blob;
+  /** La tapa que traía el archivo. Se guarda solo si `tapa` fue reemplazada a mano. */
+  tapaOriginal?: Blob;
+  tapaEditada?: boolean;
+  contratapa?: Blob;
   agregado: number;
   abierto?: number;
   /** Número de página (PDF) o CFI (EPUB). */

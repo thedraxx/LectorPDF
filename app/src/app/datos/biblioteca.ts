@@ -104,6 +104,25 @@ export class Biblioteca {
     return libro;
   }
 
+  async cambiarTapa(l: Libro, tapa: Blob): Promise<void> {
+    await this.actualizar(l.id, {
+      tapa,
+      tapaOriginal: l.tapaEditada ? l.tapaOriginal : l.tapa,
+      tapaEditada: true,
+      color: (await colorDeTapa(tapa)) ?? l.color,
+    });
+  }
+
+  async restaurarTapa(l: Libro): Promise<void> {
+    if (!l.tapaEditada) return;
+    await this.actualizar(l.id, {
+      tapa: l.tapaOriginal,
+      tapaOriginal: undefined,
+      tapaEditada: undefined,
+      color: l.tapaOriginal && (await colorDeTapa(l.tapaOriginal)),
+    });
+  }
+
   async quitar(id: string): Promise<void> {
     await this.base.borrar(id);
     this.lista.update((l) => l.filter((x) => x.id !== id));

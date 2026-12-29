@@ -51,3 +51,23 @@ label {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.objeto {
+  min-width: 0;
+}
+.caras {
+  display: grid;
+  gap: 1rem;
+  width: max-content;
+  max-width: 100%;
+  margin: auto;
+}
+.caras section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.caras h2 {
+  flex-basis: 100%;
+  font-size: 1rem;
+}

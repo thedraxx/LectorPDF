@@ -20,13 +20,13 @@
 }
 :root[data-tema='oscuro'] {
   color-scheme: dark;
-  --fondo: #0f1a27;
-  --pared: #18273a;
-  --estante: #54697f;
-  --tinta: #dbe4ec;
-  --tinta-suave: #a0b2c3;
+  --fondo: #0e0e0e;
+  --pared: #1b1b1b;
+  --estante: #5a5a5a;
+  --tinta: #ebebeb;
+  --tinta-suave: #ababab;
   --accion: #b9d2ea;
-  --sobre-accion: #14202e;
+  --sobre-accion: #0e0e0e;
   --cinta: #e8485d;
 }
 *,

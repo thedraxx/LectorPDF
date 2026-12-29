@@ -2,7 +2,45 @@
 <main class="pagina">
   @if (libro(); as l) {
     <div class="ficha">
-      <app-libro-3d [libro]="l" />
+      <div class="objeto">
+        <app-libro-3d [libro]="l" />
+        <div class="caras">
+          <section>
+            <h2>Portada</h2>
+            <button type="button" (click)="libro3d()?.mostrar('tapa')">Ver</button>
+            <button type="button" (click)="nuevaTapa.click()">Cambiar</button>
+            @if (l.tapaEditada) {
+              <button type="button" (click)="restaurar(l)">Usar la original</button>
+            }
+            <input
+              #nuevaTapa
+              type="file"
+              hidden
+              accept="image/*"
+              aria-label="Imagen de la portada"
+              (change)="elegir('tapa', nuevaTapa)"
+            />
+          </section>
+          <section>
+            <h2>Contraportada</h2>
+            <button type="button" (click)="libro3d()?.mostrar('contratapa')">Ver</button>
+            <button type="button" (click)="nuevaContra.click()">
+              {{ l.contratapa ? 'Cambiar' : 'Agregar' }}
+            </button>
+            @if (l.contratapa) {
+              <button type="button" (click)="cambiar({ contratapa: undefined })">Quitar</button>
+            }
+            <input
+              #nuevaContra
+              type="file"
+              hidden
+              accept="image/*"
+              aria-label="Imagen de la contraportada"
+              (change)="elegir('contratapa', nuevaContra)"
+            />
+          </section>
+        </div>
+      </div>
       <div class="datos">
         <h1>{{ l.titulo }}</h1>
         @if (l.autor) {
@@ -64,6 +102,14 @@
         }
       </div>
     </div>
+    @if (editando(); as e) {
+      <app-editor-tapa
+        [archivo]="e.archivo"
+        [titulo]="e.cara === 'tapa' ? 'Ajustar la portada' : 'Ajustar la contraportada'"
+        (listo)="guardarTapa(l, $event)"
+        (cancelado)="editando.set(null)"
+      />
+    }
   } @else if (!cargando()) {
     <h1>Este libro no está en tu biblioteca</h1>
     <p><a routerLink="/">Volver a la biblioteca</a></p>

@@ -1,6 +1,7 @@
-import { Component, ElementRef, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { LomoLibro } from '../comun/lomo-libro';
 import { TapaLibro } from '../comun/tapa-libro';
+import { urlDeBlob } from '../comun/url-de-blob';
 import { Libro } from '../datos/libro';
 
 /** Libro que se gira arrastrando. Es decorativo: los datos están en la ficha. */
@@ -8,9 +9,17 @@ import { Libro } from '../datos/libro';
   selector: 'app-libro-3d',
   imports: [TapaLibro, LomoLibro],
   template: `
-    <div class="cuerpo" [style.transform]="'rotateX(' + x() + 'deg) rotateY(' + y() + 'deg)'">
+    <div
+      class="cuerpo"
+      [class.suelto]="!agarrado()"
+      [style.transform]="'rotateX(' + x() + 'deg) rotateY(' + y() + 'deg)'"
+    >
       <div class="cara tapa"><app-tapa-libro [libro]="libro()" /></div>
-      <div class="cara atras" [style.background]="libro().color ?? '#1f3a5f'"></div>
+      <div class="cara atras" [style.background]="libro().color ?? '#1f3a5f'">
+        @if (contratapa(); as u) {
+          <img [src]="u" alt="" draggable="false" />
+        }
+      </div>
       <div class="cara lomo"><app-lomo-libro [libro]="libro()" /></div>
       <div class="cara hojas"></div>
       <div class="cara arriba"></div>
@@ -21,8 +30,8 @@ import { Libro } from '../datos/libro';
     'aria-hidden': 'true',
     '(pointerdown)': 'agarrar($event)',
     '(pointermove)': 'girar($event)',
-    '(pointerup)': 'agarrado = false',
-    '(pointercancel)': 'agarrado = false',
+    '(pointerup)': 'agarrado.set(false)',
+    '(pointercancel)': 'agarrado.set(false)',
   },
   styles: `
     :host {
@@ -42,6 +51,15 @@ import { Libro } from '../datos/libro';
       width: var(--w);
       height: var(--h);
       transform-style: preserve-3d;
+    }
+    .suelto {
+      transition: transform 0.5s;
+    }
+    .atras img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
     .cara {
       position: absolute;
@@ -115,17 +133,23 @@ export class Libro3d {
   readonly libro = input.required<Libro>();
   protected readonly x = signal(-6);
   protected readonly y = signal(30);
-  protected agarrado = false;
+  protected readonly agarrado = signal(false);
+  protected readonly contratapa = urlDeBlob(computed(() => this.libro().contratapa));
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  mostrar(cara: 'tapa' | 'contratapa'): void {
+    this.x.set(-6);
+    this.y.set(cara === 'tapa' ? 30 : 210);
+  }
 
   protected agarrar(e: PointerEvent): void {
     e.preventDefault();
-    this.agarrado = true;
+    this.agarrado.set(true);
     this.el.setPointerCapture(e.pointerId);
   }
 
   protected girar(e: PointerEvent): void {
-    if (!this.agarrado) return;
+    if (!this.agarrado()) return;
     this.y.update((v) => v + e.movementX * 0.6);
     this.x.update((v) => Math.max(-35, Math.min(35, v - e.movementY * 0.3)));
   }
