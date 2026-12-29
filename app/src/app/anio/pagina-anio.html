@@ -20,9 +20,13 @@
       <h2 class="oculto">Libros leídos</h2>
       <!-- column-reverse: el primero que terminaste queda abajo de la pila -->
       <ul class="pila">
-        @for (l of resumen().leidos; track l.id) {
-          <li>
-            <a [routerLink]="['/libro', l.id]" [attr.aria-label]="l.titulo"
+        @for (l of resumen().leidos; track l.id; let i = $index) {
+          <li class="cae" [style.animation-delay.ms]="i * 45">
+            <a
+              [routerLink]="['/libro', l.id]"
+              [style.view-transition-name]="movimiento.viaja() === l.id ? 'libro' : null"
+              (click)="movimiento.viaja.set(l.id)"
+              [attr.aria-label]="l.titulo"
               ><app-lomo-libro [libro]="l" [acostado]="true"
             /></a>
           </li>
@@ -95,7 +99,11 @@
             @for (d of dias(); track $index) {
               <li [title]="fecha(d.dia) + ': ' + d.minutos + ' min'">
                 <span class="oculto">{{ fecha(d.dia) }}: {{ d.minutos }} minutos</span>
-                <span class="barra" [style.height.%]="(d.minutos / maximo()) * 100"></span>
+                <span
+                  class="barra"
+                  [style.animation-delay.ms]="$index * 25"
+                  [style.height.%]="(d.minutos / maximo()) * 100"
+                ></span>
                 <span class="letra" aria-hidden="true">{{ inicial(d.dia) }}</span>
               </li>
             }

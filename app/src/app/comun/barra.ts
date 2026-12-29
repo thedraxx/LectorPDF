@@ -2,11 +2,12 @@ import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Biblioteca } from '../datos/biblioteca';
 import { Preferencias } from '../datos/preferencias';
+import { Icono } from './icono';
 
 /** Navegación: arriba en pantallas grandes, abajo en el celular. */
 @Component({
   selector: 'app-barra',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, Icono],
   template: `
     <nav aria-label="Principal">
       <a
@@ -17,8 +18,13 @@ import { Preferencias } from '../datos/preferencias';
         >Biblioteca</a
       >
       <a routerLink="/anio" routerLinkActive="activa" ariaCurrentWhenActive="page">Tu año</a>
-      <button type="button" class="tema" (click)="preferencias.alternarTema()">
-        {{ preferencias.tema() === 'claro' ? 'Modo oscuro' : 'Modo claro' }}
+      <button
+        type="button"
+        class="tema"
+        [attr.aria-label]="preferencias.tema() === 'claro' ? 'Usar modo oscuro' : 'Usar modo claro'"
+        (click)="preferencias.alternarTema()"
+      >
+        <app-icono [nombre]="preferencias.tema() === 'claro' ? 'luna' : 'sol'" />
       </button>
       <button
         type="button"
@@ -39,7 +45,7 @@ import { Preferencias } from '../datos/preferencias';
     </nav>
     <div role="status">
       @if (biblioteca.avisos().length) {
-        <div class="avisos">
+        <div class="avisos" animate.enter="entra" animate.leave="sale">
           <ul>
             @for (a of biblioteca.avisos(); track $index) {
               <li>{{ a }}</li>
@@ -52,6 +58,7 @@ import { Preferencias } from '../datos/preferencias';
   `,
   styles: `
     nav {
+      view-transition-name: barra;
       display: flex;
       gap: 0.4rem 1.4rem;
       align-items: center;
@@ -64,13 +71,33 @@ import { Preferencias } from '../datos/preferencias';
       font-weight: 700;
       text-decoration: none;
       color: var(--tinta-suave);
-      border-bottom: 3px solid transparent;
+      background: linear-gradient(var(--cinta) 0 0) 0 100% / 0 3px no-repeat;
+      transition:
+        color 0.3s,
+        background-size 0.45s var(--fluido);
     }
     a.activa {
       color: var(--tinta);
-      border-color: var(--cinta);
+      background-size: 100% 3px;
+    }
+    .entra {
+      animation: aviso 0.45s var(--fluido);
+    }
+    .sale {
+      animation: aviso 0.25s var(--fluido) reverse forwards;
+    }
+    @keyframes aviso {
+      from {
+        opacity: 0;
+        translate: 0 -14px;
+        scale: 0.96;
+      }
     }
     .tema {
+      display: grid;
+      place-items: center;
+      width: 2.5rem;
+      padding: 0;
       margin-left: auto;
     }
     .avisos {
@@ -80,8 +107,9 @@ import { Preferencias } from '../datos/preferencias';
       justify-content: space-between;
       margin: 0 clamp(1rem, 4vw, 3rem);
       padding: 0.8rem 1rem;
-      border-left: 4px solid var(--cinta);
-      background: var(--pared);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: 0 8px 30px #0003;
     }
     .avisos ul {
       margin: 0;

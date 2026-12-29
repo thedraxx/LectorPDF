@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
+import { Movimiento } from '../comun/movimiento';
 import { LomoLibro } from '../comun/lomo-libro';
 import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
@@ -21,6 +22,7 @@ import { armarEstantes, buscar } from './estantes';
 })
 export class PaginaBiblioteca {
   protected readonly biblioteca = inject(Biblioteca);
+  protected readonly movimiento = inject(Movimiento);
   protected readonly libros = this.biblioteca.libros;
   protected readonly busqueda = signal('');
   protected readonly cargando = signal(true);
@@ -38,6 +40,12 @@ export class PaginaBiblioteca {
         ]),
       )
       .finally(() => this.cargando.set(false));
+  }
+
+  /** El libro actual ya viaja desde arriba, y no puede haber dos con el mismo nombre. */
+  protected viajaDesdeElEstante(l: Libro): boolean {
+    const arriba = !this.busqueda() && this.actual()?.id === l.id;
+    return this.movimiento.viaja() === l.id && !arriba;
   }
 
   protected porcentaje(l: Libro): number {

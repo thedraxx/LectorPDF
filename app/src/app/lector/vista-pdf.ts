@@ -10,15 +10,37 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist';
+import type {
+  PDFDocumentLoadingTask,
+  PDFDocumentProxy,
+  PageViewport,
+  PDFPageProxy,
+  TextLayer,
+} from 'pdfjs-dist';
+import { animar, fin } from '../comun/movimiento';
 import { abrirPdf } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
 import { Vista } from './vista';
 
+interface Dibujo {
+  lienzo: HTMLCanvasElement;
+  viewport: PageViewport;
+  pagina: PDFPageProxy;
+}
+
 @Component({
   selector: 'app-vista-pdf',
   template: `
-    <div class="marco" #marco tabindex="0" role="region" aria-label="Página del libro">
+    <div
+      class="marco"
+      [class.ancho]="zoom() > 1"
+      (touchstart)="tocar($event)"
+      (touchend)="soltar($event)"
+      #marco
+      tabindex="0"
+      role="region"
+      aria-label="Página del libro"
+    >
       <div class="hoja" #hoja>
         <canvas #lienzo></canvas>
         <div class="capa-texto" #texto></div>
@@ -47,7 +69,10 @@ export class VistaPdf implements Vista {
   private readonly doc = signal<PDFDocumentProxy | null>(null);
   private readonly pagina = signal(1);
   private readonly ancho = signal(0);
-  private dibujo?: RenderTask;
+  /** Páginas ya dibujadas: la siguiente se prepara antes de que la pidan. */
+  private readonly dibujos = new Map<string, Promise<Dibujo>>();
+  private mostrada = 0;
+  private toque = { x: 0, y: 0 };
   private capa?: TextLayer;
   private turno = 0;
   private destruida = false;
@@ -64,7 +89,6 @@ export class VistaPdf implements Vista {
     this.alSalir.onDestroy(() => {
       this.destruida = true;
       this.turno++;
-      this.dibujo?.cancel();
       this.capa?.cancel();
       void this.tarea?.destroy();
     });
@@ -75,6 +99,7 @@ export class VistaPdf implements Vista {
     });
   }
   private readonly alSalir = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   anterior(): void {
     this.irA(String(this.pagina() - 1));
@@ -92,7 +117,6 @@ export class VistaPdf implements Vista {
     const n = Number(destino);
     if (!doc || !Number.isInteger(n) || n < 1 || n > doc.numPages || n === this.pagina()) return;
     this.pagina.set(n);
-    this.marco().nativeElement.scrollTo(0, 0);
     this.avisar(doc);
   }
 
@@ -123,6 +147,40 @@ export class VistaPdf implements Vista {
     }
   }
 
+  private preparar(doc: PDFDocumentProxy, n: number, ancho: number, zoom: number): Promise<Dibujo> {
+    const clave = [n, ancho, zoom].join();
+    const listo = this.dibujos.get(clave);
+    if (listo) return listo;
+    const nuevo = this.pintar(doc, n, ancho, zoom);
+    this.dibujos.set(clave, nuevo);
+    nuevo.catch(() => this.dibujos.delete(clave));
+    // cada lienzo ocupa varios megas: se guardan solo los últimos
+    for (const vieja of [...this.dibujos.keys()].slice(0, -4)) this.dibujos.delete(vieja);
+    return nuevo;
+  }
+
+  private async pintar(
+    doc: PDFDocumentProxy,
+    n: number,
+    ancho: number,
+    zoom: number,
+  ): Promise<Dibujo> {
+    const pagina = await doc.getPage(n);
+    const base = pagina.getViewport({ scale: 1 });
+    const viewport = pagina.getViewport({ scale: (Math.min(ancho - 24, 900) / base.width) * zoom });
+    // límite de píxeles: los celulares no admiten lienzos enormes
+    const nitidez = Math.min(
+      devicePixelRatio || 1,
+      Math.sqrt(16e6 / (viewport.width * viewport.height)),
+    );
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.floor(viewport.width * nitidez);
+    lienzo.height = Math.floor(viewport.height * nitidez);
+    await pagina.render({ canvas: lienzo, viewport, transform: [nitidez, 0, 0, nitidez, 0, 0] })
+      .promise;
+    return { lienzo, viewport, pagina };
+  }
+
   private async dibujar(
     doc: PDFDocumentProxy,
     n: number,
@@ -130,31 +188,13 @@ export class VistaPdf implements Vista {
     zoom: number,
   ): Promise<void> {
     const turno = ++this.turno;
-    this.dibujo?.cancel();
     this.capa?.cancel();
     try {
-      const pagina = await doc.getPage(n);
+      const { lienzo: nuevo, viewport, pagina } = await this.preparar(doc, n, ancho, zoom);
       if (turno !== this.turno) return;
-      const base = pagina.getViewport({ scale: 1 });
-      const viewport = pagina.getViewport({
-        scale: (Math.min(ancho - 24, 900) / base.width) * zoom,
-      });
-      // límite de píxeles: los celulares no admiten lienzos enormes
-      const nitidez = Math.min(
-        devicePixelRatio || 1,
-        Math.sqrt(16e6 / (viewport.width * viewport.height)),
-      );
-      // se dibuja aparte y se copia al final, para que el cambio de página no parpadee
-      const nuevo = document.createElement('canvas');
-      nuevo.width = Math.floor(viewport.width * nitidez);
-      nuevo.height = Math.floor(viewport.height * nitidez);
-      this.dibujo = pagina.render({
-        canvas: nuevo,
-        viewport,
-        transform: [nitidez, 0, 0, nitidez, 0, 0],
-      });
-      await this.dibujo.promise;
-      if (turno !== this.turno) return;
+      const paso = this.mostrada ? n - this.mostrada : 0;
+      this.mostrada = n;
+      const saliente = paso ? this.copiarHoja() : null;
 
       const hoja = this.hoja().nativeElement;
       hoja.style.width = `${viewport.width}px`;
@@ -164,6 +204,7 @@ export class VistaPdf implements Vista {
       lienzo.width = nuevo.width;
       lienzo.height = nuevo.height;
       lienzo.getContext('2d')!.drawImage(nuevo, 0, 0);
+      if (saliente) this.pasarHoja(saliente, paso, zoom);
 
       const contenedor = this.texto().nativeElement;
       contenedor.replaceChildren();
@@ -173,10 +214,64 @@ export class VistaPdf implements Vista {
         viewport,
       });
       await this.capa.render();
+      if (turno === this.turno && n < doc.numPages) {
+        void this.preparar(doc, n + 1, ancho, zoom).catch(() => undefined);
+      }
     } catch (e) {
       // cancelar un dibujo viejo es normal; cualquier otra cosa es un error real
       if (turno === this.turno && !/Cancel|Abort/.test((e as Error)?.name ?? '')) this.fallo.emit();
     }
+  }
+
+  /** Deja la hoja actual flotando en su lugar, para poder dibujar la nueva debajo. */
+  private copiarHoja(): HTMLElement {
+    const host = this.host.nativeElement;
+    const hoja = this.hoja().nativeElement;
+    const lienzo = this.lienzo().nativeElement;
+    host.querySelector('.saliente')?.remove();
+    hoja.getAnimations().forEach((a) => a.cancel());
+    const [marco, r] = [host.getBoundingClientRect(), hoja.getBoundingClientRect()];
+    const copia = hoja.cloneNode() as HTMLElement;
+    const foto = lienzo.cloneNode() as HTMLCanvasElement;
+    foto.getContext('2d')!.drawImage(lienzo, 0, 0);
+    copia.classList.add('saliente');
+    copia.style.left = `${r.left - marco.left}px`;
+    copia.style.top = `${r.top - marco.top}px`;
+    copia.append(foto);
+    host.append(copia);
+    this.marco().nativeElement.scrollTo(0, 0);
+    return copia;
+  }
+
+  private pasarHoja(saliente: HTMLElement, paso: number, zoom: number): void {
+    const hoja = this.hoja().nativeElement;
+    // de a una hoja se desliza; en los saltos largos se funde
+    const x =
+      Math.abs(paso) === 1 && zoom <= 1 ? Math.sign(paso) * this.host.nativeElement.clientWidth : 0;
+    const sale = x
+      ? [{ transform: 'none' }, { transform: `translateX(${-x}px)` }]
+      : [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.97)' }];
+    const entra = x
+      ? [{ transform: `translateX(${x}px)` }, { transform: 'none' }]
+      : [{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1 }];
+    const a = animar(saliente, sale, 480, true);
+    animar(hoja, entra, 480);
+    if (a) void fin(a)!.then(() => saliente.remove());
+    else saliente.remove();
+  }
+
+  protected tocar(e: TouchEvent): void {
+    this.toque = { x: e.changedTouches[0].screenX, y: e.changedTouches[0].screenY };
+  }
+
+  protected soltar(e: TouchEvent): void {
+    const dx = e.changedTouches[0].screenX - this.toque.x;
+    const dy = e.changedTouches[0].screenY - this.toque.y;
+    // con zoom, arrastrar sirve para moverse por la página
+    if (this.zoom() > 1 || e.touches.length || Math.abs(dx) < 50 || Math.abs(dx) < 2 * Math.abs(dy))
+      return;
+    if (dx < 0) this.siguiente();
+    else this.anterior();
   }
 }
 

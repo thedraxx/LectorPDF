@@ -74,13 +74,29 @@ const LADO_MAXIMO = 3000;
       max-height: calc(100dvh - 1.5rem);
       padding: 1.2rem;
       overflow: auto;
-      border: 1px solid var(--estante);
-      border-radius: 6px;
-      background: var(--fondo);
+      border: 0;
+      border-radius: 22px;
+      background: var(--panel);
+      transition:
+        opacity 0.35s,
+        transform 0.5s var(--fluido);
       color: var(--tinta);
     }
+    @starting-style {
+      dialog[open] {
+        opacity: 0;
+        transform: translateY(40px) scale(0.94);
+      }
+    }
     dialog::backdrop {
+      backdrop-filter: blur(8px);
+      animation: aparece 0.35s;
       background: rgb(0 0 0 / 0.7);
+    }
+    @keyframes aparece {
+      from {
+        opacity: 0;
+      }
     }
     .zona {
       display: grid;

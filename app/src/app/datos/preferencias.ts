@@ -1,4 +1,5 @@
 import { DOCUMENT, Injectable, effect, inject, signal } from '@angular/core';
+import { Movimiento } from '../comun/movimiento';
 
 export type Tema = 'claro' | 'oscuro';
 const CLAVE = 'lector-pdf.preferencias';
@@ -6,6 +7,7 @@ export const LETRA = { min: 80, max: 200, paso: 10 };
 
 @Injectable({ providedIn: 'root' })
 export class Preferencias {
+  private readonly movimiento = inject(Movimiento);
   readonly tema = signal<Tema>('oscuro');
   /** Tamaño de letra de los EPUB, en porcentaje. */
   readonly letra = signal(110);
@@ -31,8 +33,13 @@ export class Preferencias {
     });
   }
 
+  elegirTema(tema: Tema): void {
+    if (tema === this.tema()) return;
+    this.movimiento.fundir(() => this.tema.set(tema));
+  }
+
   alternarTema(): void {
-    this.tema.update((t) => (t === 'claro' ? 'oscuro' : 'claro'));
+    this.elegirTema(this.tema() === 'claro' ? 'oscuro' : 'claro');
   }
 
   cambiarMeta(delta: number): void {

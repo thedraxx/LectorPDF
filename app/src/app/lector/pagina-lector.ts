@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
+import { Icono } from '../comun/icono';
+import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
 import { Libro, Lugar } from '../datos/libro';
@@ -11,7 +13,7 @@ import { VistaPdf } from './vista-pdf';
 
 @Component({
   selector: 'app-pagina-lector',
-  imports: [RouterLink, VistaPdf, VistaEpub],
+  imports: [RouterLink, VistaPdf, VistaEpub, Icono],
   templateUrl: './pagina-lector.html',
   styleUrl: './pagina-lector.css',
   host: { '(document:keydown)': 'teclear($event)' },
@@ -29,13 +31,15 @@ export class PaginaLector {
   protected readonly error = signal('');
   protected readonly lugar = signal<Lugar | null>(null);
   protected readonly zoom = signal(1);
-  protected readonly verIndice = signal(false);
+  protected readonly panel = signal<'indice' | 'ajustes' | null>(null);
   private readonly pdf = viewChild(VistaPdf);
   private readonly epub = viewChild(VistaEpub);
   protected readonly vista = computed<Vista | undefined>(() => this.pdf() ?? this.epub());
   protected readonly porcentaje = computed(() => Math.floor((this.lugar()?.avance ?? 0) * 100));
 
   constructor() {
+    const movimiento = inject(Movimiento);
+    effect(() => movimiento.viaja.set(this.id()));
     effect(() => void this.abrir(this.id()));
   }
 
@@ -72,8 +76,12 @@ export class PaginaLector {
     this.vista()?.irAlAvance(entrada.valueAsNumber / 100);
   }
 
+  protected alternar(panel: 'indice' | 'ajustes'): void {
+    this.panel.update((p) => (p === panel ? null : panel));
+  }
+
   protected irA(destino: string): void {
-    this.verIndice.set(false);
+    this.panel.set(null);
     this.vista()?.irA(destino);
   }
 
@@ -83,9 +91,9 @@ export class PaginaLector {
 
   protected teclear(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Escape') return this.verIndice.set(false);
+    if (e.key === 'Escape') return this.panel.set(null);
     // la barra de avance ya usa las flechas
-    if ((e.target as Element | null)?.tagName === 'INPUT' || this.verIndice()) return;
+    if ((e.target as Element | null)?.tagName === 'INPUT' || this.panel()) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') this.vista()?.siguiente();
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') this.vista()?.anterior();
     else return;

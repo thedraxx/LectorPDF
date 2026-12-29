@@ -125,3 +125,30 @@ dd {
     order: -1;
   }
 }
+
+.cae {
+  animation: cae 0.6s var(--rebote) backwards;
+}
+@keyframes cae {
+  from {
+    opacity: 0;
+    transform: translateY(-70px) rotate(-3deg);
+  }
+}
+.barra {
+  border-radius: 5px 5px 0 0;
+  transform-origin: bottom;
+  animation: crece 0.7s var(--fluido) backwards;
+}
+@keyframes crece {
+  from {
+    transform: scaleY(0);
+  }
+}
+progress {
+  overflow: hidden;
+  border-radius: 99px;
+}
+progress::-webkit-progress-value {
+  transition: width 0.6s var(--fluido);
+}

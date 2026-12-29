@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
+import { Movimiento } from '../comun/movimiento';
 import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
 
@@ -18,7 +19,12 @@ import { Biblioteca } from '../datos/biblioteca';
       <ul>
         @for (l of libros(); track l.id) {
           <li>
-            <a [routerLink]="['/libro', l.id]"><app-tapa-libro [libro]="l" />{{ l.titulo }}</a>
+            <a [routerLink]="['/libro', l.id]" (click)="movimiento.viaja.set(l.id)"
+              ><app-tapa-libro
+                [libro]="l"
+                [style.view-transition-name]="movimiento.viaja() === l.id ? 'libro' : null"
+              />{{ l.titulo }}</a
+            >
           </li>
         }
       </ul>
@@ -49,6 +55,7 @@ import { Biblioteca } from '../datos/biblioteca';
 export class PaginaAutor {
   readonly nombre = input.required<string>();
   private readonly biblioteca = inject(Biblioteca);
+  protected readonly movimiento = inject(Movimiento);
   protected readonly libros = computed(() =>
     this.biblioteca.libros().filter((l) => l.autor === this.nombre()),
   );

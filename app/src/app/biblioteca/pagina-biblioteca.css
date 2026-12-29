@@ -71,11 +71,11 @@
 .estante a {
   display: block;
   text-decoration: none;
-  transition: translate 0.15s;
+  transition: translate 0.45s var(--rebote);
 }
 .estante a:hover,
 .estante a:focus-visible {
-  translate: 0 -8px;
+  translate: 0 -10px;
 }
 .frente {
   width: 122px;
@@ -100,4 +100,11 @@
   .numero {
     display: none;
   }
+}
+
+.estante a:active {
+  scale: 0.97;
+}
+.estante ul {
+  border-radius: 14px 14px 0 0;
 }

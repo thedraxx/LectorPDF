@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
+import { Movimiento } from '../comun/movimiento';
 import { LomoLibro } from '../comun/lomo-libro';
 import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
@@ -16,6 +17,7 @@ import { resumir, ultimosDias } from './resumen';
 export class PaginaAnio {
   private readonly biblioteca = inject(Biblioteca);
   private readonly diario = inject(Diario);
+  protected readonly movimiento = inject(Movimiento);
   protected readonly preferencias = inject(Preferencias);
   protected readonly esteAnio = new Date().getFullYear();
   protected readonly anio = signal(this.esteAnio);

@@ -5,50 +5,31 @@
   </main>
 } @else if (abierto(); as a) {
   <header>
-    <a routerLink="/">Biblioteca</a>
+    <a class="volver" routerLink="/" aria-label="Volver a la biblioteca">
+      <app-icono nombre="volver" /><span>Biblioteca</span>
+    </a>
     <h1>{{ a.libro.titulo }}</h1>
     <div class="ajustes">
       @if (vista()?.indice()?.length) {
         <button
           type="button"
-          [attr.aria-expanded]="verIndice()"
-          (click)="verIndice.set(!verIndice())"
+          class="redondo"
+          aria-label="Índice"
+          animate.enter="surge"
+          [attr.aria-expanded]="panel() === 'indice'"
+          (click)="alternar('indice')"
         >
-          Índice
+          <app-icono nombre="indice" />
         </button>
       }
-      @if (a.libro.formato === 'epub') {
-        <button
-          type="button"
-          aria-label="Achicar la letra"
-          [disabled]="preferencias.letra() <= letra.min"
-          (click)="preferencias.cambiarLetra(-letra.paso)"
-        >
-          A−
-        </button>
-        <button
-          type="button"
-          aria-label="Agrandar la letra"
-          [disabled]="preferencias.letra() >= letra.max"
-          (click)="preferencias.cambiarLetra(letra.paso)"
-        >
-          A+
-        </button>
-      } @else {
-        <button
-          type="button"
-          aria-label="Alejar"
-          [disabled]="zoom() <= 0.5"
-          (click)="acercar(-0.25)"
-        >
-          −
-        </button>
-        <button type="button" aria-label="Acercar" [disabled]="zoom() >= 3" (click)="acercar(0.25)">
-          +
-        </button>
-      }
-      <button type="button" (click)="preferencias.alternarTema()">
-        {{ preferencias.tema() === 'claro' ? 'Modo oscuro' : 'Modo claro' }}
+      <button
+        type="button"
+        class="redondo letras"
+        aria-label="Apariencia"
+        [attr.aria-expanded]="panel() === 'ajustes'"
+        (click)="alternar('ajustes')"
+      >
+        Aa
       </button>
     </div>
   </header>
@@ -71,21 +52,104 @@
         (tecla)="teclear($event)"
       />
     }
-    @if (verIndice()) {
-      <nav aria-label="Índice">
-        <ul>
-          @for (e of vista()?.indice(); track $index) {
-            <li [style.padding-left.rem]="e.nivel">
-              <button type="button" (click)="irA(e.destino)">{{ e.titulo }}</button>
-            </li>
-          }
-        </ul>
-      </nav>
-    }
   </div>
 
+  @if (panel()) {
+    <!-- atrapa el clic afuera, incluso sobre el libro, que vive en un iframe -->
+    <div class="fuera" (click)="panel.set(null)"></div>
+  }
+  @if (panel() === 'indice') {
+    <nav aria-label="Índice" animate.enter="desliza" animate.leave="se-va">
+      <ul>
+        @for (e of vista()?.indice(); track $index) {
+          <li [style.padding-left.rem]="e.nivel">
+            <button type="button" (click)="irA(e.destino)">{{ e.titulo }}</button>
+          </li>
+        }
+      </ul>
+    </nav>
+  }
+  @if (panel() === 'ajustes') {
+    <div
+      class="globo"
+      role="group"
+      aria-label="Apariencia"
+      animate.enter="brota"
+      animate.leave="se-cierra"
+    >
+      @if (a.libro.formato === 'epub') {
+        <div class="pasos">
+          <button
+            type="button"
+            class="chica"
+            aria-label="Achicar la letra"
+            [disabled]="preferencias.letra() <= letra.min"
+            (click)="preferencias.cambiarLetra(-letra.paso)"
+          >
+            A
+          </button>
+          <span>{{ preferencias.letra() }}%</span>
+          <button
+            type="button"
+            class="grande"
+            aria-label="Agrandar la letra"
+            [disabled]="preferencias.letra() >= letra.max"
+            (click)="preferencias.cambiarLetra(letra.paso)"
+          >
+            A
+          </button>
+        </div>
+      } @else {
+        <div class="pasos">
+          <button
+            type="button"
+            aria-label="Alejar"
+            [disabled]="zoom() <= 0.5"
+            (click)="acercar(-0.25)"
+          >
+            −
+          </button>
+          <span>{{ zoom() * 100 }}%</span>
+          <button
+            type="button"
+            aria-label="Acercar"
+            [disabled]="zoom() >= 3"
+            (click)="acercar(0.25)"
+          >
+            +
+          </button>
+        </div>
+      }
+      <div class="temas">
+        <button
+          type="button"
+          class="claro"
+          [attr.aria-pressed]="preferencias.tema() === 'claro'"
+          (click)="preferencias.elegirTema('claro')"
+        >
+          Claro
+        </button>
+        <button
+          type="button"
+          class="oscuro"
+          [attr.aria-pressed]="preferencias.tema() === 'oscuro'"
+          (click)="preferencias.elegirTema('oscuro')"
+        >
+          Oscuro
+        </button>
+      </div>
+    </div>
+  }
+
   <footer>
-    <button type="button" (click)="vista()?.anterior()">Anterior</button>
+    <button
+      type="button"
+      class="redondo"
+      aria-label="Página anterior"
+      (click)="vista()?.anterior()"
+    >
+      <app-icono nombre="volver" />
+    </button>
     <div class="avance">
       <input
         #barra
@@ -95,7 +159,9 @@
         step="0.1"
         aria-label="Avance del libro"
         [value]="(lugar()?.avance ?? 0) * 100"
+        [style.--leido]="(lugar()?.avance ?? 0) * 100 + '%'"
         [disabled]="!vista()?.saltable()"
+        (input)="barra.style.setProperty('--leido', barra.value + '%')"
         (change)="saltar(barra)"
       />
       <p>
@@ -103,9 +169,18 @@
       </p>
     </div>
     @if ((lugar()?.avance ?? 0) >= 1 && !a.libro.terminado) {
-      <button type="button" class="principal" (click)="terminar()">Marcar como leído</button>
+      <button type="button" class="principal" animate.enter="surge" (click)="terminar()">
+        Marcar como leído
+      </button>
     } @else {
-      <button type="button" (click)="vista()?.siguiente()">Siguiente</button>
+      <button
+        type="button"
+        class="redondo"
+        aria-label="Página siguiente"
+        (click)="vista()?.siguiente()"
+      >
+        <app-icono nombre="avanzar" />
+      </button>
     }
   </footer>
 }

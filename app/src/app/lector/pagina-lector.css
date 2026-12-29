@@ -1,62 +1,162 @@
 :host {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
+  overflow: hidden;
+  background: var(--fondo);
 }
-header,
-footer {
-  display: flex;
-  gap: 0.8rem;
-  align-items: center;
-  padding: 0.5rem clamp(0.6rem, 2vw, 1.2rem);
+:host(:has(app-vista-pdf)) {
+  background: var(--mesa);
 }
 header {
-  border-bottom: 1px solid var(--estante);
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.7rem clamp(0.7rem, 2vw, 1.4rem);
+  animation: baja 0.6s var(--fluido) backwards;
 }
 header h1 {
-  letter-spacing: 0;
-  line-height: 1.3;
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-a {
-  color: var(--accion);
+.volver {
+  display: inline-flex;
+  gap: 0.15rem;
+  align-items: center;
+  justify-self: start;
+  min-height: 2.5rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.volver app-icono {
+  transition: translate 0.35s var(--rebote);
+}
+.volver:hover app-icono {
+  translate: -3px;
 }
 .ajustes {
   display: flex;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  justify-self: end;
+}
+.redondo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+}
+.redondo[aria-expanded='true'] {
+  background: var(--tinta);
+  color: var(--fondo);
+}
+.letras {
+  font: 700 1.05rem var(--titulos);
 }
 .cuerpo {
-  position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  animation: aparece 0.5s backwards;
+}
+.fuera {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+nav,
+.globo {
+  position: absolute;
+  z-index: 2;
+  top: 4.2rem;
+  right: clamp(0.7rem, 2vw, 1.4rem);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  box-shadow:
+    0 12px 50px #0005,
+    0 0 0 1px color-mix(in srgb, var(--tinta) 10%, transparent);
+  backdrop-filter: blur(24px) saturate(1.6);
 }
 nav {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: min(22rem, 100%);
+  bottom: 5.6rem;
+  width: min(21rem, calc(100% - 1.4rem));
   overflow: auto;
-  background: var(--fondo);
-  border-left: 1px solid var(--estante);
+  overscroll-behavior: contain;
 }
 nav ul {
   margin: 0;
-  padding: 0.5rem;
+  padding: 0.6rem;
   list-style: none;
 }
 nav button {
   width: 100%;
-  border-color: transparent;
+  border-radius: 12px;
+  background: none;
   text-align: left;
 }
+.globo {
+  display: grid;
+  gap: 0.8rem;
+  width: 16rem;
+  padding: 0.9rem;
+  transform-origin: calc(100% - 1.3rem) 0;
+}
+.pasos {
+  display: grid;
+  grid-template-columns: 1fr 3.6rem 1fr;
+  align-items: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pasos button {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.pasos .chica {
+  font: 700 0.95rem var(--titulos);
+}
+.pasos .grande {
+  font: 700 1.5rem/1 var(--titulos);
+}
+.temas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.temas button {
+  min-height: 3.4rem;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px #8886;
+}
+.temas .claro {
+  background: #fff;
+  color: #16283d;
+}
+.temas .oscuro {
+  background: #0e0e0e;
+  color: #ebebeb;
+}
+.temas button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--cinta);
+}
 footer {
-  border-top: 1px solid var(--estante);
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  max-width: 60rem;
+  margin: auto;
+  padding: 0.6rem clamp(0.7rem, 2vw, 1.4rem) calc(0.8rem + env(safe-area-inset-bottom));
+  animation: sube 0.6s var(--fluido) backwards;
 }
 .avance {
   flex: 1;
@@ -66,44 +166,126 @@ footer {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
 }
 .avance p span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+@property --leido {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
 input[type='range'] {
-  min-height: 0;
-  padding: 0;
-  border: 0;
   display: block;
   width: 100%;
+  height: 1.4rem;
+  min-height: 0;
   margin: 0;
-  accent-color: var(--cinta);
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  transition: --leido 0.4s var(--fluido);
+}
+input[type='range']:active {
+  transition: none;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--cinta) var(--leido), var(--boton) var(--leido));
+  transition: height 0.3s var(--rebote);
+}
+input[type='range']:hover::-webkit-slider-runnable-track {
+  height: 9px;
+}
+input[type='range']::-webkit-slider-thumb {
+  width: 14px;
+  height: 100%;
+  appearance: none;
+  opacity: 0;
+}
+input[type='range']::-moz-range-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--cinta) var(--leido), var(--boton) var(--leido));
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  opacity: 0;
 }
 .error {
   grid-row: 2;
-  padding: 2rem;
   display: grid;
   gap: 1rem;
   align-content: center;
   justify-items: start;
+  padding: 2rem;
+}
+
+.surge {
+  animation: surge 0.5s var(--rebote);
+}
+.brota {
+  animation: brota 0.42s var(--fluido);
+}
+.se-cierra {
+  animation: brota 0.22s var(--fluido) reverse forwards;
+}
+.desliza {
+  animation: desliza 0.5s var(--fluido);
+}
+.se-va {
+  animation: desliza 0.28s ease-in reverse forwards;
+}
+@keyframes surge {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+@keyframes brota {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes desliza {
+  from {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+}
+@keyframes baja {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+@keyframes sube {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
 }
 @media (max-width: 640px) {
+  .volver span {
+    display: none;
+  }
   header {
-    flex-wrap: wrap;
-  }
-  .ajustes {
-    width: 100%;
-  }
-  .ajustes button {
-    flex: 1;
-    padding-inline: 0.4rem;
-    white-space: nowrap;
-  }
-  footer button {
-    padding-inline: 0.6rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 }

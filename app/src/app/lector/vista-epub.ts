@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Book, Location, NavItem, Rendition } from 'epubjs';
+import { animar, fin } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { abrirEpub } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
@@ -29,6 +30,7 @@ const TEMAS = {
     :host {
       display: block;
       min-height: 0;
+      overflow: hidden;
       background: var(--fondo);
     }
     .marco {
@@ -57,6 +59,11 @@ export class VistaEpub implements Vista {
   private epub?: Book;
   private ultimo?: Location;
   private destruida = false;
+  private turno = 0;
+  private enMovimiento = false;
+  private alMedir?: () => void;
+  /** Hay un cambio de capítulo en curso. */
+  private ocupada = false;
 
   constructor() {
     afterNextRender(() => void this.abrir());
@@ -75,14 +82,106 @@ export class VistaEpub implements Vista {
   }
 
   anterior(): void {
-    void this.vista()?.prev();
+    void this.pasar(-1);
   }
   siguiente(): void {
-    void this.vista()?.next();
+    void this.pasar(1);
   }
   irA(destino: string): void {
-    void this.vista()?.display(destino);
+    void this.saltar(destino);
   }
+
+  private async pasar(sentido: 1 | -1): Promise<void> {
+    const vista = this.vista();
+    const marco = this.marco().nativeElement;
+    const caja = marco.querySelector<HTMLElement>('.epub-container');
+    if (!vista || !caja || !this.ultimo || this.ocupada) return;
+    const mover = () => (sentido > 0 ? vista.next() : vista.prev());
+
+    // la misma cuenta que hace epub.js para saber si quedan hojas en el capítulo
+    const antes = caja.scrollLeft;
+    const quedan = sentido > 0 ? antes + 2 * caja.offsetWidth <= caja.scrollWidth + 1 : antes > 0;
+    if (!quedan) {
+      const { spine } = this.epub!;
+      const borde = sentido > 0 ? spine.last() : spine.first();
+      if (this.ultimo.start.index === borde.index) {
+        // no hay más hojas: un rebote corto lo hace notar
+        const x = `translateX(${-24 * sentido}px)`;
+        animar(marco, [{ transform: 'none' }, { transform: x }, { transform: 'none' }], 380);
+        return;
+      }
+      // el capítulo viejo desaparece al abrir el nuevo: primero sale uno y después entra el otro
+      const x = marco.clientWidth * sentido;
+      return this.reemplazar(
+        mover,
+        [{ transform: 'none' }, { transform: `translateX(${-x}px)` }],
+        [{ transform: `translateX(${x}px)` }, { transform: 'none' }],
+      );
+    }
+
+    // dentro del capítulo las hojas están una al lado de la otra: se compensa el salto y se desliza
+    const turno = ++this.turno;
+    this.enMovimiento = true;
+    await mover();
+    const tira = caja.querySelector('.epub-view');
+    const salto = caja.scrollLeft - antes;
+    if (tira && salto) {
+      tira.getAnimations().forEach((a) => a.cancel());
+      await fin(
+        animar(tira, [{ transform: `translateX(${salto}px)` }, { transform: 'none' }], 480),
+      );
+    }
+    if (turno === this.turno) await this.medir();
+  }
+
+  private saltar(destino: string): Promise<void> {
+    const vista = this.vista();
+    if (!vista || this.ocupada) return Promise.resolve();
+    return this.reemplazar(
+      () => vista.display(destino).catch(() => undefined),
+      [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.97)' }],
+      [{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1 }],
+    );
+  }
+
+  private async reemplazar(
+    cambio: () => Promise<unknown>,
+    salida: Keyframe[],
+    entrada: Keyframe[],
+  ): Promise<void> {
+    const marco = this.marco().nativeElement;
+    this.turno++;
+    this.ocupada = this.enMovimiento = true;
+    try {
+      const sale = animar(marco, salida, 230, true);
+      await fin(sale);
+      await cambio();
+      const entra = animar(marco, entrada, 400);
+      sale?.cancel();
+      await fin(entra);
+      await this.medir();
+    } finally {
+      this.ocupada = this.enMovimiento = false;
+    }
+  }
+
+  /**
+   * epub.js calcula la posición con lo que se ve en pantalla: si mide en medio de una animación
+   * guarda otra página. Por eso se ignoran esos avisos y se mide al terminar.
+   */
+  private async medir(): Promise<void> {
+    this.enMovimiento = false;
+    if (this.destruida) return;
+    await new Promise<void>((listo) => {
+      const tope = setTimeout(listo, 500);
+      this.alMedir = () => {
+        clearTimeout(tope);
+        listo();
+      };
+      void this.vista()?.reportLocation();
+    });
+  }
+
   irAlAvance(avance: number): void {
     if (this.saltable()) this.irA(this.epub!.locations.cfiFromPercentage(avance));
   }
@@ -120,8 +219,10 @@ export class VistaEpub implements Vista {
       vista.themes.select(this.preferencias.tema());
       vista.themes.fontSize(`${this.preferencias.letra()}%`);
       vista.on('relocated', (l: Location) => {
+        if (this.enMovimiento) return;
         this.ultimo = l;
         this.avisar();
+        this.alMedir?.();
       });
       vista.on('keydown', (e: KeyboardEvent) => this.tecla.emit(e));
       this.escucharDeslizar(vista);

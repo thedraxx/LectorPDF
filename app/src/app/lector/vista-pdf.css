@@ -1,17 +1,27 @@
+/* la hoja que se va queda flotando acá mientras sale de la pantalla */
 :host {
+  position: relative;
+  overflow: hidden;
   display: block;
   min-height: 0;
 }
 .marco {
   height: 100%;
-  overflow: auto;
+  overflow: hidden auto;
   padding: 12px;
-  background: var(--pared);
+  background: var(--mesa);
+  outline-offset: -3px;
+}
+.marco.ancho {
+  overflow: auto;
 }
 .hoja {
   position: relative;
   margin: auto;
+  overflow: hidden;
+  border-radius: 4px;
   background: #fff;
+  box-shadow: 0 2px 18px #0002;
 }
 canvas {
   display: block;
@@ -58,4 +68,10 @@ canvas {
 }
 .capa-texto ::ng-deep ::selection {
   background: rgb(40 120 220 / 0.35);
+}
+
+.hoja.saliente {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
 }

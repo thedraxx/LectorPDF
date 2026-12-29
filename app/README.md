@@ -26,7 +26,7 @@ npx ng build
 - `src/app/biblioteca/`: pantalla con los estantes
 - `src/app/libro/`, `anio/` y `autor/`: ficha con el libro en 3D, resumen del año y libros por autor
 - `src/app/libro/editor-tapa.ts`: recorte de portada y contraportada (800 × 1200) y de lomo (200 × 1200)
-- `src/app/comun/`: tapa, lomo y barra de navegación
+- `src/app/comun/`: tapa, lomo, barra de navegación, íconos y animaciones (`movimiento.ts`)
 - `src/app/lector/`: pantalla de lectura. `vista-pdf.ts` usa PDF.js y `vista-epub.ts` usa epub.js; las dos cumplen la interfaz `Vista`
 
 `package.json` fuerza una versión nueva de `@xmldom/xmldom` porque la que pide epub.js tiene fallas de seguridad conocidas.

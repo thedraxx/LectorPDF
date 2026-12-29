@@ -15,7 +15,11 @@
 
     @if (!busqueda() && actual(); as l) {
       <section class="actual">
-        <a [routerLink]="['/libro', l.id]" [attr.aria-label]="'Ver ' + l.titulo"
+        <a
+          [routerLink]="['/libro', l.id]"
+          [attr.aria-label]="'Ver ' + l.titulo"
+          [style.view-transition-name]="movimiento.viaja() === l.id ? 'libro' : null"
+          (click)="movimiento.viaja.set(l.id)"
           ><app-tapa-libro [libro]="l"
         /></a>
         <div>
@@ -24,7 +28,9 @@
           @if (l.autor) {
             <p class="suave">{{ l.autor }}</p>
           }
-          <a class="boton" [routerLink]="['/leer', l.id]">Seguir leyendo</a>
+          <a class="boton" [routerLink]="['/leer', l.id]" (click)="movimiento.viaja.set(l.id)"
+            >Seguir leyendo</a
+          >
         </div>
         <p class="numero">{{ porcentaje(l) }}<span>%</span></p>
       </section>
@@ -42,6 +48,8 @@
                 [routerLink]="['/libro', l.id]"
                 [attr.aria-label]="l.titulo + (l.autor ? ', de ' + l.autor : '')"
                 [title]="l.titulo"
+                [style.view-transition-name]="viajaDesdeElEstante(l) ? 'libro' : null"
+                (click)="movimiento.viaja.set(l.id)"
               >
                 @if (primero) {
                   <app-tapa-libro class="frente" [libro]="l" />

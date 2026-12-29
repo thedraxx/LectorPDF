@@ -35,11 +35,12 @@ export const HOJAS = '#e9e7e1';
     '[class.con-lomo]': '!!libro().lomo',
     '(pointerdown)': 'agarrar($event)',
     '(pointermove)': 'girar($event)',
-    '(pointerup)': 'agarrado.set(false)',
+    '(pointerup)': 'soltar()',
     '(pointercancel)': 'agarrado.set(false)',
   },
   styles: `
     :host {
+      view-transition-name: libro;
       --w: min(250px, 56vw);
       --h: calc(var(--w) * 1.5);
       --d: 44px;
@@ -62,7 +63,7 @@ export const HOJAS = '#e9e7e1';
       transform-style: preserve-3d;
     }
     .suelto {
-      transition: transform 0.5s;
+      transition: transform 0.9s var(--fluido);
     }
     .atras img {
       display: block;
@@ -141,6 +142,7 @@ export const HOJAS = '#e9e7e1';
 export class Libro3d {
   readonly libro = input.required<Libro>();
   protected readonly hojas = HOJAS;
+  private impulso = 0;
   protected readonly x = signal(-6);
   protected readonly y = signal(30);
   protected readonly agarrado = signal(false);
@@ -155,11 +157,19 @@ export class Libro3d {
   protected agarrar(e: PointerEvent): void {
     e.preventDefault();
     this.agarrado.set(true);
+    this.impulso = 0;
     this.el.setPointerCapture(e.pointerId);
+  }
+
+  /** Sigue girando un poco con el envión del dedo. */
+  protected soltar(): void {
+    this.agarrado.set(false);
+    this.y.update((v) => v + Math.max(-90, Math.min(90, this.impulso * 5)));
   }
 
   protected girar(e: PointerEvent): void {
     if (!this.agarrado()) return;
+    this.impulso = e.movementX;
     this.y.update((v) => v + e.movementX * 0.6);
     this.x.update((v) => Math.max(-35, Math.min(35, v - e.movementY * 0.3)));
   }

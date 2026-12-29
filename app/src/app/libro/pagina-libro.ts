@@ -1,6 +1,7 @@
-import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
+import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe } from '../datos/libro';
 import { EditorTapa } from './editor-tapa';
@@ -46,6 +47,8 @@ export class PaginaLibro {
   ]);
 
   constructor() {
+    const movimiento = inject(Movimiento);
+    effect(() => movimiento.viaja.set(this.id()));
     this.biblioteca
       .cargar()
       .catch(() => undefined)
