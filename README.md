@@ -1,0 +1,27 @@
+# LectorPDF
+
+Lector de libros open source para leer, organizar y convertir tus PDF y EPUB.
+
+El proyecto recién empieza. Hoy funciona el conversor de PDF a EPUB; el lector es el siguiente paso.
+
+## Estado
+
+- [x] Conversor de PDF con texto a EPUB (`conversor/`, Python)
+- [ ] Lector de PDF y EPUB con biblioteca local (`app/`, Angular)
+- [ ] Metas, estadísticas e importación de Goodreads
+- [ ] OCR para libros escaneados
+- [ ] Android y iOS
+
+## Probar el conversor
+
+Las instrucciones están en [conversor/README.md](conversor/README.md). Todo corre en tu computadora: ningún libro se sube a internet.
+
+## Colaborar
+
+Abrí un issue antes de un cambio grande, así lo charlamos. Para cambios en el conversor, corré `python prueba_control.py` y comprobá que siga pasando.
+
+Si un PDF se convierte mal, contá qué falló y pegá su entrada de `informe.json`. No adjuntes libros con derechos de autor.
+
+## Licencia
+
+[MPL 2.0](LICENSE)

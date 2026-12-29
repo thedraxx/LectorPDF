@@ -1,0 +1,14 @@
+# Libros: nunca se suben al repo
+*.pdf
+*.epub
+pdfs/
+salida/
+
+# Python
+.venv/
+__pycache__/
+
+# Angular
+node_modules/
+dist/
+.angular/
