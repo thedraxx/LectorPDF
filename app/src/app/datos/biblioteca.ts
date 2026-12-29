@@ -2,8 +2,18 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { BaseLocal } from './base-local';
 import { colorDeTapa } from './color';
 import { detectarFormato, leerFicha } from './formatos';
-import { Formato, Libro, cambioDeFormato, claveDe, formatoActivo } from './libro';
+import {
+  Formato,
+  Libro,
+  aceptaTapa,
+  cambioDeFormato,
+  claveDe,
+  faltaBuscar,
+  formatoActivo,
+} from './libro';
 import { DatosPapel, crearPapel } from './papel';
+import { Preferencias } from './preferencias';
+import { buscarSinopsis, buscarTapa } from './tapas-abiertas';
 import { tituloDeArchivo } from './tapa-automatica';
 import { unificar } from './unificar';
 
@@ -18,10 +28,16 @@ export interface Resultado {
 @Injectable({ providedIn: 'root' })
 export class Biblioteca {
   private readonly base = inject(BaseLocal);
+  private readonly preferencias = inject(Preferencias);
+  /** De dónde salen los datos de internet. Las pruebas lo reemplazan. */
+  fuentes = { tapa: buscarTapa, sinopsis: buscarSinopsis };
   private readonly lista = signal<Libro[]>([]);
   private carga?: Promise<void>;
   readonly agregando = signal(false);
   readonly avisos = signal<string[]>([]);
+  /** Cuántos libros quedan por buscar en internet. */
+  readonly buscando = signal(0);
+  private cola = Promise.resolve();
 
   /** Los últimos leídos primero; después, los últimos agregados. */
   readonly libros = computed(() =>
@@ -82,6 +98,7 @@ export class Biblioteca {
   async agregar(archivos: File[]): Promise<Resultado> {
     await this.cargar();
     const res: Resultado = { agregados: 0, avisos: [] };
+    const nuevos: string[] = [];
     for (const archivo of archivos) {
       try {
         const datos = await archivo.arrayBuffer();
@@ -109,11 +126,13 @@ export class Biblioteca {
         };
         await this.base.guardar(libro, datos);
         this.lista.update((l) => [...l, libro]);
+        nuevos.push(id);
         res.agregados++;
       } catch (e) {
         res.avisos.push(`"${archivo.name}": ${motivo(e)}`);
       }
     }
+    this.completarSiCorresponde(nuevos);
     // pide que el navegador no borre los libros cuando falte espacio
     if (res.agregados) void navigator.storage?.persist?.().catch(() => false);
     return res;
@@ -125,6 +144,7 @@ export class Biblioteca {
     const libro = { ...crearPapel(d), ...(color && { color }), revision: REVISION };
     await this.base.guardarFicha(libro);
     this.lista.update((l) => [...l, libro]);
+    this.completarSiCorresponde([libro.id]);
     void navigator.storage?.persist?.().catch(() => false);
     return libro;
   }
@@ -146,11 +166,75 @@ export class Biblioteca {
     return libro;
   }
 
+  /** Al corregir el título o el autor puede aparecer lo que antes no se encontró. */
+  async cambiarDatos(l: Libro, cambios: Partial<Libro>): Promise<void> {
+    const otro =
+      (cambios.titulo ?? l.titulo) !== l.titulo || (cambios.autor ?? l.autor) !== l.autor;
+    await this.actualizar(l.id, {
+      ...cambios,
+      ...(otro && { buscado: undefined, sinopsis: undefined }),
+    });
+    if (otro) this.completarSiCorresponde([l.id]);
+  }
+
+  private completarSiCorresponde(ids: string[]): void {
+    if (this.preferencias.enLinea()) void this.completarVarios(ids);
+  }
+
+  /** De a uno, para no saturar a los sitios. Devuelve cuántos libros mejoraron. */
+  async completarVarios(ids: string[]): Promise<number> {
+    let mejoraron = 0;
+    this.buscando.update((n) => n + ids.length);
+    const turno = this.cola.then(async () => {
+      for (const id of ids) {
+        if (await this.completar(id).catch(() => false)) mejoraron++;
+        this.buscando.update((n) => n - 1);
+      }
+    });
+    this.cola = turno;
+    await turno;
+    return mejoraron;
+  }
+
+  /** Busca portada y sinopsis. Lo que la persona eligió no se toca. */
+  async completar(id: string): Promise<boolean> {
+    const actual = () => this.lista().find((l) => l.id === id);
+    const antes = actual();
+    if (!antes || !faltaBuscar(antes)) return false;
+    const [tapa, sinopsis] = await Promise.allSettled([
+      aceptaTapa(antes) ? this.fuentes.tapa(antes.titulo, antes.autor) : undefined,
+      this.fuentes.sinopsis(antes.titulo, antes.autor),
+    ]);
+    // mientras buscaba, pudo cambiar el título, la tapa o quitar el libro
+    let l = actual();
+    if (!l || l.titulo !== antes.titulo || l.autor !== antes.autor) return false;
+    const imagen = tapa.status === 'fulfilled' ? tapa.value : undefined;
+    const texto = sinopsis.status === 'fulfilled' ? sinopsis.value : undefined;
+    const color = imagen && (await colorDeTapa(imagen));
+    l = actual();
+    if (!l) return false;
+    const conTapa = !!imagen && aceptaTapa(l);
+    const completo = tapa.status === 'fulfilled' && sinopsis.status === 'fulfilled';
+    await this.actualizar(id, {
+      ...(conTapa && {
+        tapa: imagen,
+        tapaOriginal: l.tapaEditada ? l.tapaOriginal : l.tapa,
+        tapaEditada: true,
+        tapaAutomatica: true,
+        color: color ?? l.color,
+      }),
+      ...(texto && { sinopsis: texto }),
+      ...(completo && { buscado: Date.now() }),
+    });
+    return conTapa || !!texto;
+  }
+
   async cambiarTapa(l: Libro, tapa: Blob): Promise<void> {
     await this.actualizar(l.id, {
       tapa,
       tapaOriginal: l.tapaEditada ? l.tapaOriginal : l.tapa,
       tapaEditada: true,
+      tapaAutomatica: undefined,
       color: (await colorDeTapa(tapa)) ?? l.color,
     });
   }
@@ -161,6 +245,8 @@ export class Biblioteca {
       tapa: l.tapaOriginal,
       tapaOriginal: undefined,
       tapaEditada: undefined,
+      tapaAutomatica: undefined,
+      tapaFija: true,
       color: l.tapaOriginal && (await colorDeTapa(l.tapaOriginal)),
     });
   }

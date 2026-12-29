@@ -17,11 +17,15 @@ export class Preferencias {
   /** Cómo se ven los libros en el estante. */
   readonly estante = signal<VistaEstante>('portadas');
 
+  /** Buscar en internet la portada y la sinopsis de los libros que se agregan. */
+  readonly enLinea = signal(true);
+
   constructor() {
     const raiz = inject(DOCUMENT).documentElement;
     const guardado = leer();
     this.tema.set(guardado.tema ?? 'oscuro');
     this.estante.set(guardado.estante ?? 'portadas');
+    this.enLinea.set(guardado.enLinea ?? true);
     this.cambiarMeta(guardado.meta ?? 0);
     this.cambiarLetra((guardado.letra ?? 110) - this.letra());
     effect(() => {
@@ -34,6 +38,7 @@ export class Preferencias {
             letra: this.letra(),
             meta: this.meta(),
             estante: this.estante(),
+            enLinea: this.enLinea(),
           }),
         );
       } catch {
@@ -64,7 +69,13 @@ export class Preferencias {
   }
 }
 
-function leer(): { tema?: Tema; letra?: number; meta?: number; estante?: VistaEstante } {
+function leer(): {
+  tema?: Tema;
+  letra?: number;
+  meta?: number;
+  estante?: VistaEstante;
+  enLinea?: boolean;
+} {
   try {
     const p = JSON.parse(localStorage.getItem(CLAVE) ?? '{}');
     return {
@@ -72,6 +83,7 @@ function leer(): { tema?: Tema; letra?: number; meta?: number; estante?: VistaEs
       letra: Number.isFinite(p.letra) ? p.letra : undefined,
       meta: Number.isInteger(p.meta) ? p.meta : undefined,
       estante: p.estante === 'portadas' || p.estante === 'lomos' ? p.estante : undefined,
+      enLinea: typeof p.enLinea === 'boolean' ? p.enLinea : undefined,
     };
   } catch {
     return {};

@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, inject, input, signal } from '@angular
 import { LomoLibro } from '../comun/lomo-libro';
 import { TapaLibro } from '../comun/tapa-libro';
 import { urlDeBlob } from '../comun/url-de-blob';
+import { tintaSobre } from '../datos/color';
 import { Libro } from '../datos/libro';
 
 export type Cara = 'tapa' | 'contratapa' | 'lomo' | 'hojas';
@@ -18,9 +19,19 @@ export const HOJAS = '#e9e7e1';
       [style.transform]="'rotateX(' + x() + 'deg) rotateY(' + y() + 'deg)'"
     >
       <div class="cara tapa"><app-tapa-libro [libro]="libro()" /></div>
-      <div class="cara atras" [style.background]="libro().colorLomo ?? libro().color ?? '#1f3a5f'">
+      <div class="cara atras" [style.background]="fondo()">
         @if (contratapa(); as u) {
           <img [src]="u" alt="" draggable="false" />
+        } @else {
+          <div class="texto" [style.color]="tinta()">
+            <strong>{{ libro().titulo }}</strong>
+            @if (libro().sinopsis; as s) {
+              <p>{{ s.texto }}</p>
+              <small>Texto de Wikipedia, CC BY-SA</small>
+            } @else {
+              <small>{{ libro().autor }}</small>
+            }
+          </div>
         }
       </div>
       <div class="cara lomo"><app-lomo-libro [libro]="libro()" /></div>
@@ -70,6 +81,36 @@ export const HOJAS = '#e9e7e1';
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+    .texto {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      height: 100%;
+      padding: calc(var(--w) * 0.08);
+      /* sigue el tamaño del libro: el texto completo está en la ficha */
+      font: calc(var(--w) * 0.049) / 1.4 var(--titulos);
+      overflow-wrap: anywhere;
+    }
+    .texto strong {
+      display: -webkit-box;
+      flex: none;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      font-size: 1.35em;
+      line-height: 1.2;
+    }
+    .texto p {
+      display: -webkit-box;
+      flex: none;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 14;
+    }
+    .texto small {
+      margin-top: auto;
+      font-size: 0.85em;
     }
     .cara {
       position: absolute;
@@ -146,6 +187,10 @@ export class Libro3d {
   protected readonly x = signal(-6);
   protected readonly y = signal(30);
   protected readonly agarrado = signal(false);
+  protected readonly fondo = computed(
+    () => this.libro().colorLomo ?? this.libro().color ?? '#1f3a5f',
+  );
+  protected readonly tinta = computed(() => tintaSobre(this.fondo()));
   protected readonly contratapa = urlDeBlob(computed(() => this.libro().contratapa));
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 

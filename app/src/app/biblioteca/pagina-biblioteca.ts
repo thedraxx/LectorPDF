@@ -5,7 +5,7 @@ import { Movimiento } from '../comun/movimiento';
 import { LomoLibro } from '../comun/lomo-libro';
 import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
-import { Libro, estadoDe } from '../datos/libro';
+import { Libro, estadoDe, faltaBuscar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
 import { armarEstantes, buscar } from './estantes';
 
@@ -34,6 +34,7 @@ export class PaginaBiblioteca {
     this.libros().find((l) => estadoDe(l) === 'leyendo' && !l.prestado),
   );
   protected readonly encontrados = computed(() => buscar(this.libros(), this.busqueda()));
+  protected readonly sinBuscar = computed(() => this.libros().filter(faltaBuscar));
   protected readonly estantes = computed(() => armarEstantes(this.encontrados()));
 
   constructor() {
@@ -45,6 +46,21 @@ export class PaginaBiblioteca {
         ]),
       )
       .finally(() => this.cargando.set(false));
+  }
+
+  protected async completar(): Promise<void> {
+    const total = this.sinBuscar().length;
+    const n = await this.biblioteca.completarVarios(this.sinBuscar().map((l) => l.id));
+    const faltan = this.sinBuscar().length;
+    const resultado =
+      n === total
+        ? 'Listo: se encontraron datos para todos.'
+        : `Se encontraron datos para ${n} de ${total}. En el resto, revisá el título y el autor.`;
+    this.biblioteca.avisos.set([
+      faltan === total
+        ? 'No se pudo consultar internet. Revisá tu conexión y probá de nuevo.'
+        : resultado,
+    ]);
   }
 
   /** El libro actual ya viaja desde arriba, y no puede haber dos con el mismo nombre. */

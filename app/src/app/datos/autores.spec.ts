@@ -1,5 +1,6 @@
 import {
   Declaraciones,
+  elegirClaves,
   epoca,
   esEscritor,
   leerFecha,
@@ -67,6 +68,21 @@ describe('autores', () => {
     expect(limpiarBio('Dazai (太宰 治, Dazai Osamu?,  Kanagi, 1909)')).toBe(
       'Dazai (太宰 治, Dazai Osamu, Kanagi, 1909)',
     );
+  });
+
+  it('reconoce la ficha del autor en su alfabeto', () => {
+    const claves = elegirClaves(
+      [
+        { key: 'A', name: 'Osamu Dazai', work_count: 11 },
+        { key: 'B', name: 'Osamu Dazai and Donald Keene' },
+        { key: 'C', name: '太宰 治', alternate_names: ['Dazai Osamu'], work_count: 416 },
+      ],
+      'Osamu Dazai',
+    );
+    expect(claves).toEqual(['C', 'A']);
+    const doc = { key: 'k', title: 'Ocaso', author_key: ['C'], author_name: ['太宰 治'] };
+    expect(leerObras([doc], 'Osamu Dazai', claves).map((o) => o.titulo)).toEqual(['Ocaso']);
+    expect(leerObras([doc], 'Osamu Dazai')).toEqual([]);
   });
 
   it('usa el título en español y descarta repetidos y antologías', () => {

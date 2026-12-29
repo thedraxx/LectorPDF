@@ -10,9 +10,12 @@
             <section>
               <h2>Portada</h2>
               <button type="button" (click)="libro3d()?.mostrar('tapa')">Ver</button>
-              <button type="button" (click)="nuevaTapa.click()">Cambiar</button>
+              <button type="button" (click)="eligiendo.set(true)">Buscar otra</button>
+              <button type="button" (click)="nuevaTapa.click()">Subir foto</button>
               @if (l.tapaEditada) {
-                <button type="button" (click)="restaurar(l)">Usar la original</button>
+                <button type="button" (click)="restaurar(l)">
+                  {{ l.formato === 'papel' ? 'Quitar' : 'Usar la del archivo' }}
+                </button>
               }
               <input
                 #nuevaTapa
@@ -27,7 +30,7 @@
               <h2>Contraportada</h2>
               <button type="button" (click)="libro3d()?.mostrar('contratapa')">Ver</button>
               <button type="button" (click)="nuevaContra.click()">
-                {{ l.contratapa ? 'Cambiar' : 'Agregar' }}
+                {{ l.contratapa ? 'Cambiar foto' : 'Subir foto' }}
               </button>
               @if (l.contratapa) {
                 <button type="button" (click)="cambiar({ contratapa: undefined })">Quitar</button>
@@ -136,6 +139,15 @@
           </button>
         </div>
 
+        @if (l.sinopsis; as s) {
+          <div class="sinopsis">
+            <p>{{ s.texto }}</p>
+            <p class="suave">
+              Texto de <a [href]="s.enlace" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)
+            </p>
+          </div>
+        }
+
         @if (l.epub) {
           <div class="formatos" role="group" aria-label="Leer en">
             <span>Leer en</span>
@@ -209,6 +221,14 @@
         }
       </div>
     </div>
+    @if (eligiendo()) {
+      <app-elegir-tapa
+        [titulo]="l.titulo"
+        [autor]="l.autor"
+        (elegida)="ponerTapa(l, $event)"
+        (cerrado)="eligiendo.set(false)"
+      />
+    }
     @if (editando(); as e) {
       <app-editor-tapa
         [archivo]="e.archivo"

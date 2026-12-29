@@ -63,9 +63,9 @@ type Entidades = Record<
   { claims?: Declaraciones; labels?: Record<string, { value: string }> }
 >;
 
-const WIKIPEDIA = 'https://es.wikipedia.org/w/api.php';
+export const WIKIPEDIA = 'https://es.wikipedia.org/w/api.php';
 const WIKIDATA = 'https://www.wikidata.org/w/api.php';
-const OPEN_LIBRARY = 'https://openlibrary.org/search.json';
+export const OPEN_LIBRARY = 'https://openlibrary.org/search.json';
 
 /** Oficios de Wikidata: escritor, novelista, cuentista, poeta, dramaturgo, ensayista y similares. */
 const ESCRITORES = new Set([
@@ -171,7 +171,7 @@ export function limpiarBio(texto: string): string {
     .trim();
 }
 
-async function pedir<T>(base: string, datos: Record<string, string>): Promise<T> {
+export async function pedir<T>(base: string, datos: Record<string, string>): Promise<T> {
   const r = await fetch(`${base}?${new URLSearchParams(datos)}`, {
     signal: AbortSignal.timeout(15_000),
   });
@@ -278,6 +278,7 @@ export async function buscarParecidos(articulo: string): Promise<Parecido[]> {
 export interface DocOpenLibrary {
   key: string;
   title: string;
+  author_key?: string[];
   author_name?: string[];
   cover_i?: number;
   editions?: { docs?: { title: string; language?: string[]; cover_i?: number }[] };
@@ -287,40 +288,70 @@ export interface DocOpenLibrary {
  * Deja una entrada por libro, con el título de la edición en español si está. No usa el año: en Open
  * Library suele estar mal.
  */
-export function leerObras(docs: DocOpenLibrary[], nombre: string): Obra[] {
-  const vistos = new Set<string>();
+export function leerObras(docs: DocOpenLibrary[], nombre: string, claves: string[] = []): Obra[] {
+  const vistos = new Map<string, Obra>();
   return docs.flatMap((d) => {
     // en las antologías el autor aparece, pero no primero
-    if (!d.author_name?.[0] || !nombraA(nombre, d.author_name[0])) return [];
+    const suyo =
+      claves.includes(d.author_key?.[0] ?? '') || nombraA(nombre, d.author_name?.[0] ?? '');
+    if (!suyo) return [];
     const edicion = d.editions?.docs?.[0];
     const enEspanol = edicion?.language?.includes('spa') ? edicion : undefined;
-    let titulo = (enEspanol?.title ?? d.title).trim().replace(/\.$/, '');
+    let titulo = (enEspanol?.title ?? d.title)
+      .replace(/\s*\([^)]*\)/g, '')
+      .split(/\s*[/=]/)[0]
+      .trim()
+      .replace(/\.$/, '');
     if (titulo === titulo.toUpperCase()) titulo = conMayuscula(titulo.toLowerCase());
     const clave = comparable(titulo);
-    if (!clave || vistos.has(clave)) return [];
-    vistos.add(clave);
     const tapa = enEspanol?.cover_i ?? d.cover_i;
-    return [
-      {
-        clave: d.key,
-        titulo,
-        tapa: tapa && tapa > 0 ? tapa : undefined,
-      },
-    ];
+    const obra: Obra = { clave: d.key, titulo, tapa: tapa && tapa > 0 ? tapa : undefined };
+    const repetida = vistos.get(clave);
+    if (repetida) repetida.tapa ??= obra.tapa;
+    if (!clave || repetida) return [];
+    vistos.set(clave, obra);
+    return [obra];
   });
+}
+
+interface PersonaOpenLibrary {
+  key: string;
+  name: string;
+  alternate_names?: string[];
+  work_count?: number;
+}
+
+/** Un autor puede tener varias fichas, y la principal puede estar en su alfabeto: "太宰 治". */
+export function elegirClaves(personas: PersonaOpenLibrary[], nombre: string): string[] {
+  const buscado = comparable(nombre).split(' ').sort().join(' ');
+  return personas
+    .filter((p) =>
+      [p.name, ...(p.alternate_names ?? [])].some(
+        (n) => comparable(n).split(' ').sort().join(' ') === buscado,
+      ),
+    )
+    .sort((a, b) => (b.work_count ?? 0) - (a.work_count ?? 0))
+    .slice(0, 4)
+    .map((p) => p.key);
 }
 
 export async function buscarObras(nombre: string): Promise<Obra[]> {
   const derecho = nombreDerecho(nombre).replaceAll('"', '');
+  const { docs: personas = [] } = await pedir<{ docs?: PersonaOpenLibrary[] }>(
+    'https://openlibrary.org/search/authors.json',
+    { q: derecho, limit: '20' },
+  );
+  const claves = elegirClaves(personas, derecho);
+  const quien = [...claves.map((c) => `author_key:${c}`), `author:"${derecho}"`].join(' OR ');
   const r = await pedir<{ docs?: DocOpenLibrary[] }>(OPEN_LIBRARY, {
-    q: `author:"${derecho}" language:spa`,
+    q: `(${quien}) AND language:spa`,
     fields:
-      'key,title,author_name,cover_i,editions,editions.title,editions.language,editions.cover_i',
+      'key,title,author_key,author_name,cover_i,editions,editions.title,editions.language,editions.cover_i',
     lang: 'es',
     sort: 'editions',
-    limit: '40',
+    limit: '60',
   });
-  return leerObras(r.docs ?? [], derecho).slice(0, 24);
+  return leerObras(r.docs ?? [], derecho, claves).slice(0, 24);
 }
 
 export const urlDeTapa = (tapa: number, tamano: 'M' | 'L') =>

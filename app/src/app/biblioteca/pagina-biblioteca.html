@@ -93,4 +93,33 @@
       </p>
     </section>
   }
+  @if (!cargando()) {
+    <section class="internet">
+      <label>
+        <input
+          #red
+          type="checkbox"
+          [checked]="preferencias.enLinea()"
+          (change)="preferencias.enLinea.set(red.checked)"
+        />
+        Buscar portada y sinopsis al agregar un libro
+      </label>
+      <p class="suave">
+        Se envían solo el título y el autor a Open Library y Wikipedia. El archivo no sale de tu
+        dispositivo.
+      </p>
+      @if (biblioteca.buscando(); as n) {
+        <p role="status">{{ n === 1 ? 'Buscando 1 libro…' : 'Buscando ' + n + ' libros…' }}</p>
+      } @else if (sinBuscar().length) {
+        <button type="button" (click)="completar()">
+          Buscar para
+          {{
+            sinBuscar().length === 1
+              ? 'el libro que falta'
+              : 'los ' + sinBuscar().length + ' que faltan'
+          }}
+        </button>
+      }
+    </section>
+  }
 </main>

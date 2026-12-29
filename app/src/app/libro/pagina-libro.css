@@ -136,3 +136,10 @@ form {
   background: var(--fondo);
   font-weight: 700;
 }
+.sinopsis {
+  max-width: 62ch;
+}
+.sinopsis .suave {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+}

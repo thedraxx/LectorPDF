@@ -1,5 +1,11 @@
 export type Formato = 'pdf' | 'epub';
 
+export interface Sinopsis {
+  texto: string;
+  /** Artículo de Wikipedia de donde sale. */
+  enlace: string;
+}
+
 export interface Libro {
   /** SHA-256 del archivo, para que no entre dos veces. En los de papel es al azar. */
   id: string;
@@ -18,6 +24,13 @@ export interface Libro {
   /** La tapa que traía el archivo. Se guarda solo si `tapa` fue reemplazada a mano. */
   tapaOriginal?: Blob;
   tapaEditada?: boolean;
+  /** La tapa se encontró en internet y nadie la eligió: se puede cambiar por otra mejor. */
+  tapaAutomatica?: boolean;
+  /** Se eligió quedarse con la tapa del archivo. */
+  tapaFija?: boolean;
+  sinopsis?: Sinopsis;
+  /** Cuándo se buscó su portada y su sinopsis. */
+  buscado?: number;
   contratapa?: Blob;
   /** Foto del lomo. Si está, reemplaza al color y al título. */
   lomo?: Blob;
@@ -68,6 +81,12 @@ export function cambioDeFormato(l: Libro, f: Formato): Partial<Libro> {
     avance: l.terminado ? 0 : l.avance,
   };
 }
+
+/** Los PDF rara vez empiezan con la tapa; los EPUB suelen traerla. */
+export const aceptaTapa = (l: Libro) =>
+  !l.tapaFija && (l.tapaEditada ? !!l.tapaAutomatica : l.formato === 'pdf' || !l.tapa);
+
+export const faltaBuscar = (l: Libro) => !l.buscado && !!l.autor.trim() && !!l.titulo.trim();
 
 export type Estado = 'leyendo' | 'pendiente' | 'leido';
 

@@ -6,6 +6,7 @@ import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe, formatoActivo } from '../datos/libro';
 import { cambiarPaginas, leerPaginas } from '../datos/papel';
 import { ConvertirEpub } from './convertir-epub';
+import { ElegirTapa } from './elegir-tapa';
 import { EditorTapa } from './editor-tapa';
 import { LOMO, TAPA } from './encuadre';
 import { HOJAS, Libro3d } from './libro-3d';
@@ -20,7 +21,7 @@ type ConFoto = keyof typeof TITULOS;
 
 @Component({
   selector: 'app-pagina-libro',
-  imports: [RouterLink, Barra, Libro3d, EditorTapa, ConvertirEpub, SeguirPapel],
+  imports: [RouterLink, Barra, Libro3d, EditorTapa, ElegirTapa, ConvertirEpub, SeguirPapel],
   templateUrl: './pagina-libro.html',
   styleUrl: './pagina-libro.css',
 })
@@ -33,6 +34,7 @@ export class PaginaLibro {
   protected readonly paginas = signal('');
   protected readonly quitando = signal(false);
   protected readonly editando = signal<{ cara: ConFoto; archivo: File } | null>(null);
+  protected readonly eligiendo = signal(false);
   protected readonly titulos = TITULOS;
   protected readonly medidas = { tapa: TAPA, contratapa: TAPA, lomo: LOMO };
   protected readonly hojas = HOJAS;
@@ -76,6 +78,12 @@ export class PaginaLibro {
     this.libro3d()?.mostrar(cara);
   }
 
+  protected async ponerTapa(l: Libro, tapa: Blob): Promise<void> {
+    this.eligiendo.set(false);
+    await this.biblioteca.cambiarTapa(l, tapa);
+    this.libro3d()?.mostrar('tapa');
+  }
+
   protected async pintar(cambio: Pick<Libro, 'colorLomo' | 'colorHojas'>): Promise<void> {
     await this.biblioteca.actualizar(this.id(), cambio);
     this.prueba.set({});
@@ -108,7 +116,7 @@ export class PaginaLibro {
   }
 
   protected guardarDatos(l: Libro, titulo: string, autor: string): void {
-    this.cambiar({
+    void this.biblioteca.cambiarDatos(l, {
       titulo: titulo.trim() || l.titulo,
       autor: autor.trim(),
       ...(l.formato === 'papel' && cambiarPaginas(l, leerPaginas(this.paginas()))),
