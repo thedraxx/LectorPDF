@@ -1,0 +1,107 @@
+@if (error()) {
+  <main class="error">
+    <h1>{{ error() }}</h1>
+    <a routerLink="/">Volver a la biblioteca</a>
+  </main>
+} @else if (abierto(); as a) {
+  <header>
+    <a routerLink="/">Biblioteca</a>
+    <h1>{{ a.libro.titulo }}</h1>
+    <div class="ajustes">
+      @if (vista()?.indice()?.length) {
+        <button
+          type="button"
+          [attr.aria-expanded]="verIndice()"
+          (click)="verIndice.set(!verIndice())"
+        >
+          Índice
+        </button>
+      }
+      @if (a.libro.formato === 'epub') {
+        <button
+          type="button"
+          aria-label="Achicar la letra"
+          [disabled]="preferencias.letra() <= letra.min"
+          (click)="preferencias.cambiarLetra(-letra.paso)"
+        >
+          A−
+        </button>
+        <button
+          type="button"
+          aria-label="Agrandar la letra"
+          [disabled]="preferencias.letra() >= letra.max"
+          (click)="preferencias.cambiarLetra(letra.paso)"
+        >
+          A+
+        </button>
+      } @else {
+        <button
+          type="button"
+          aria-label="Alejar"
+          [disabled]="zoom() <= 0.5"
+          (click)="acercar(-0.25)"
+        >
+          −
+        </button>
+        <button type="button" aria-label="Acercar" [disabled]="zoom() >= 3" (click)="acercar(0.25)">
+          +
+        </button>
+      }
+      <button type="button" (click)="preferencias.alternarTema()">
+        {{ preferencias.tema() === 'claro' ? 'Modo oscuro' : 'Modo claro' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="cuerpo">
+    @if (a.libro.formato === 'pdf') {
+      <app-vista-pdf
+        [libro]="a.libro"
+        [datos]="a.datos"
+        [zoom]="zoom()"
+        (movido)="mover($event)"
+        (fallo)="fallar()"
+      />
+    } @else {
+      <app-vista-epub
+        [libro]="a.libro"
+        [datos]="a.datos"
+        (movido)="mover($event)"
+        (fallo)="fallar()"
+        (tecla)="teclear($event)"
+      />
+    }
+    @if (verIndice()) {
+      <nav aria-label="Índice">
+        <ul>
+          @for (e of vista()?.indice(); track $index) {
+            <li [style.padding-left.rem]="e.nivel">
+              <button type="button" (click)="irA(e.destino)">{{ e.titulo }}</button>
+            </li>
+          }
+        </ul>
+      </nav>
+    }
+  </div>
+
+  <footer>
+    <button type="button" (click)="vista()?.anterior()">Anterior</button>
+    <div class="avance">
+      <input
+        #barra
+        type="range"
+        min="0"
+        max="100"
+        step="0.1"
+        aria-label="Avance del libro"
+        [value]="(lugar()?.avance ?? 0) * 100"
+        [disabled]="!vista()?.saltable()"
+        (change)="saltar(barra)"
+      />
+      <p>
+        <span>{{ lugar()?.lugar || 'Abriendo…' }}</span><span>{{ porcentaje() }}%</span>
+      </p>
+    </div>
+    <button type="button" (click)="vista()?.siguiente()">Siguiente</button>
+  </footer>
+}

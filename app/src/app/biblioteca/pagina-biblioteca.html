@@ -1,0 +1,90 @@
+<header>
+  <h1>LectorPDF</h1>
+  <button type="button" (click)="preferencias.alternarTema()">
+    {{ preferencias.tema() === 'claro' ? 'Modo oscuro' : 'Modo claro' }}
+  </button>
+  <button type="button" class="principal" [disabled]="agregando()" (click)="selector.click()">
+    {{ agregando() ? 'Agregando…' : 'Agregar libros' }}
+  </button>
+  <input
+    #selector
+    type="file"
+    hidden
+    multiple
+    accept=".pdf,.epub,application/pdf,application/epub+zip"
+    (change)="elegir(selector)"
+  />
+</header>
+
+<main>
+  <div role="status">
+    @if (avisos().length) {
+      <div class="avisos">
+        <ul>
+          @for (a of avisos(); track $index) {
+            <li>{{ a }}</li>
+          }
+        </ul>
+        <button type="button" (click)="avisos.set([])">Cerrar</button>
+      </div>
+    }
+  </div>
+
+  @if (actual(); as l) {
+    <section class="actual">
+      <app-tapa-libro [libro]="l" />
+      <div>
+        <h2>{{ l.titulo }}</h2>
+        @if (l.autor) {
+          <p>{{ l.autor }}</p>
+        }
+        @if (l.lugar) {
+          <p class="lugar">{{ l.lugar }}</p>
+        }
+        <a class="boton" [routerLink]="['/leer', l.id]">Seguir leyendo</a>
+      </div>
+    </section>
+  }
+
+  @if (libros().length) {
+    <h2 class="oculto">Todos tus libros</h2>
+    <ul class="estantes">
+      @for (l of libros(); track l.id) {
+        <li>
+          <a [routerLink]="['/leer', l.id]" [attr.aria-label]="'Leer ' + l.titulo">
+            <app-tapa-libro [libro]="l" />
+          </a>
+          <div class="ficha">
+            <p class="titulo">{{ l.titulo }}</p>
+            <p class="estado">{{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}, {{ porcentaje(l) }}</p>
+            @if (aQuitar()?.id === l.id) {
+              <p class="confirmar">¿Quitarlo? También se borra tu avance.</p>
+              <button type="button" (click)="quitar(l)">Quitar</button>
+              <button type="button" (click)="aQuitar.set(null)">Conservar</button>
+            } @else {
+              <button
+                type="button"
+                class="quitar"
+                (click)="aQuitar.set(l)"
+                [attr.aria-label]="'Quitar ' + l.titulo"
+              >
+                Quitar
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  } @else if (!cargando()) {
+    <section class="vacia">
+      <h2>Tu estante está vacío</h2>
+      <p>
+        Arrastrá un PDF o un EPUB hasta acá, o elegilo desde tu dispositivo. Los libros se guardan
+        en este navegador y no se suben a ningún lado.
+      </p>
+      <button type="button" class="principal" [disabled]="agregando()" (click)="selector.click()">
+        {{ agregando() ? 'Agregando…' : 'Agregar libros' }}
+      </button>
+    </section>
+  }
+</main>

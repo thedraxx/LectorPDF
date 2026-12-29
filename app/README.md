@@ -1,0 +1,29 @@
+# Lector
+
+App web en Angular para leer PDF y EPUB. Los libros se guardan en el navegador (IndexedDB): no hay servidor ni cuenta.
+
+## Usarla
+
+Necesita Node.js 22.22 o más nuevo.
+
+```
+npm install
+npm start
+```
+
+Abrí http://localhost:4200 y agregá un libro.
+
+Si borrás los datos del sitio en el navegador, se borra también tu biblioteca. Conservá los archivos originales.
+
+## Desarrollo
+
+```
+npx ng test --watch=false
+npx ng build
+```
+
+- `src/app/datos/`: biblioteca, guardado local, preferencias y lectura de archivos
+- `src/app/biblioteca/`: pantalla con los estantes
+- `src/app/lector/`: pantalla de lectura. `vista-pdf.ts` usa PDF.js y `vista-epub.ts` usa epub.js; las dos cumplen la interfaz `Vista`
+
+`package.json` fuerza una versión nueva de `@xmldom/xmldom` porque la que pide epub.js tiene fallas de seguridad conocidas.
