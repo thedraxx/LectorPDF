@@ -102,15 +102,17 @@
             <a [routerLink]="['/autor', l.autor]">{{ l.autor }}</a>
           </p>
         }
-        <p class="suave">
-          {{ estado(l) }}
-        </p>
+        <p class="suave">{{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}. {{ estado(l) }}</p>
         <div class="acciones">
           <a class="boton" [routerLink]="['/leer', l.id]">{{ accion(l) }}</a>
           <button type="button" (click)="alternarLeido(l)">
             {{ l.terminado ? 'Marcar como no leído' : 'Marcar como leído' }}
           </button>
         </div>
+
+        @if (l.formato === 'pdf') {
+          <app-convertir-epub [libro]="l" />
+        }
 
         <fieldset>
           <legend>Tu puntaje</legend>
@@ -152,7 +154,12 @@
             <button type="button" (click)="quitando.set(false)">Conservar</button>
           </div>
         } @else {
-          <button type="button" class="enlace" (click)="quitando.set(true)">Quitar libro</button>
+          <div class="acciones">
+            <button type="button" class="enlace" (click)="biblioteca.descargar(l)">
+              Descargar archivo
+            </button>
+            <button type="button" class="enlace" (click)="quitando.set(true)">Quitar libro</button>
+          </div>
         }
       </div>
     </div>

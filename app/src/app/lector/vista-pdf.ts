@@ -18,7 +18,7 @@ import type {
   TextLayer,
 } from 'pdfjs-dist';
 import { animar, fin } from '../comun/movimiento';
-import { abrirPdf } from '../datos/formatos';
+import { abrirPdf, leerIndicePdf, resolverDestino } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
 import { Nota, Trozo, esMarca, marcaInicial, notaEnPagina } from './notas';
 import { Vista } from './vista';
@@ -145,7 +145,7 @@ export class VistaPdf implements Vista {
       this.doc.set(doc);
       this.saltable.set(doc.numPages > 1);
       this.avisar(doc);
-      const indice = await leerIndice(doc).catch(() => []);
+      const indice = await leerIndicePdf(doc).catch(() => []);
       if (!this.destruida) this.indice.set(indice);
     } catch {
       if (!this.destruida) this.fallo.emit();
@@ -358,38 +358,11 @@ async function leerTrozos(pagina: PDFPageProxy): Promise<Trozo[]> {
   );
 }
 
-async function resolver(
-  doc: PDFDocumentProxy,
-  dest: unknown,
-): Promise<{ indice: number; tope: number | null } | null> {
-  const d = typeof dest === 'string' ? await doc.getDestination(dest) : (dest as unknown[] | null);
-  if (d?.[0] == null) return null;
-  type Ref = Parameters<PDFDocumentProxy['getPageIndex']>[0];
-  const indice = typeof d[0] === 'number' ? d[0] : await doc.getPageIndex(d[0] as Ref);
-  const modo = (d[1] as { name?: string } | undefined)?.name;
-  const tope = modo === 'XYZ' ? d[3] : modo === 'FitH' ? d[2] : null;
-  return { indice, tope: typeof tope === 'number' ? tope : null };
-}
-
 async function leerDestino(doc: PDFDocumentProxy, dest: unknown, marca: string) {
-  const d = await resolver(doc, dest);
+  const d = await resolverDestino(doc, dest);
   if (!d) return null;
   const nota = esMarca(marca)
     ? notaEnPagina(await leerTrozos(await doc.getPage(d.indice + 1)), marca, d.tope)
     : '';
   return { pagina: d.indice + 1, nota };
-}
-
-async function leerIndice(doc: PDFDocumentProxy): Promise<EntradaIndice[]> {
-  type Nodo = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number];
-  const salida: EntradaIndice[] = [];
-  const recorrer = async (nodos: Nodo[], nivel: number): Promise<void> => {
-    for (const nodo of nodos) {
-      const d = await resolver(doc, nodo.dest).catch(() => null);
-      if (d) salida.push({ titulo: nodo.title, destino: String(d.indice + 1), nivel });
-      await recorrer(nodo.items ?? [], nivel + 1);
-    }
-  };
-  await recorrer((await doc.getOutline()) ?? [], 0);
-  return salida;
 }

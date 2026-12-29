@@ -1,5 +1,7 @@
 # Conversor de PDF a EPUB
 
+Versión de línea de comandos, útil para convertir una carpeta entera y comparar resultados. El lector usa su propia versión en TypeScript, en `app/src/app/conversor/`, con el mismo método.
+
 Necesita Python 3.10 o más nuevo. Todo corre en tu PC: ningún archivo sale de ahí.
 
 1. Cloná el repo y abrí una terminal en `conversor/`.

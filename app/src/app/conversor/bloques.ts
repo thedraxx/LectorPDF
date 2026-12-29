@@ -1,0 +1,273 @@
+import { moda } from './renglones';
+import { Bloque, EntradaMarcador, Linea, Tramo, textoDe } from './tipos';
+
+const FIN_ORACION = /[.!?…:;][\])"»”’']*\d{0,3}$/;
+export const VINETA = /^([•·▪◦‣∙]|[-–]\s|\(?\d{1,3}[.)]\s|[a-z]\)\s)/;
+export const NOTA = /^\s*(\[\d{1,4}\]|\d{1,3})(?=\s|$)/;
+const TITULO =
+  /^(cap[ií]tulo|parte|pr[oó]logo|ep[ií]logo|introducci[oó]n|ap[eé]ndice|prefacio|chapter|part|prologue|epilogue|introduction|appendix|preface)(\s+[\wáéíóú]+)?\s*[.:—-]?\s*.{0,60}$/i;
+
+export const normal = (t: string) =>
+  t
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+
+/** Saca los títulos corridos y los números de página que se repiten en los bordes. */
+export function quitarEncabezados(paginas: Linea[][], altos: number[], cuerpo: number): number {
+  const clave = (l: Linea) =>
+    (l.top < altos[l.pagina] / 2) +
+    textoDe(l).trim().toLowerCase().replace(/\s+/g, ' ').replace(/\d+/g, '#');
+  // lo que está en letra grande es un título de capítulo, no un encabezado
+  const bordes = paginas.map((ls, n) =>
+    ls.filter(
+      (l) => (l.bottom < altos[n] * 0.13 || l.top > altos[n] * 0.87) && l.tam < cuerpo * 1.15,
+    ),
+  );
+  const cuenta = new Map<string, number>();
+  for (const b of bordes)
+    for (const k of new Set(b.map(clave))) cuenta.set(k, (cuenta.get(k) ?? 0) + 1);
+  const minimo = Math.max(3, paginas.length * 0.04);
+
+  // "4  Título de sección": el número acompaña a la página con un desfase fijo
+  const numeros = (l: Linea) =>
+    (
+      textoDe(l)
+        .trim()
+        .match(/^\d{1,4}(?=\s)|(?<=\s)\d{1,4}$|^\d{1,4}$/g) ?? []
+    ).map(Number);
+  const desfases = new Map<number, number>();
+  bordes.forEach((b, n) => {
+    for (const d of new Set(b.flatMap(numeros).map((v) => v - n)))
+      desfases.set(d, (desfases.get(d) ?? 0) + 1);
+  });
+  const [desfase, veces] = [...desfases].sort((a, b) => b[1] - a[1])[0] ?? [0, 0];
+  const hayFolio = veces >= Math.max(4, paginas.length * 0.3);
+
+  let quitados = 0;
+  paginas.forEach((ls, n) => {
+    const fuera = new Set(
+      bordes[n].filter((l) => {
+        const t = textoDe(l).trim();
+        return (
+          /^[-–—\s]*(\d{1,4}|[ivxlc]{1,7})[-–—\s]*$/i.test(t) ||
+          (hayFolio && t.length < 90 && numeros(l).includes(n + desfase)) ||
+          (cuenta.get(clave(l)) ?? 0) >= minimo
+        );
+      }),
+    );
+    quitados += fuera.size;
+    paginas[n] = ls.filter((l) => !fuera.has(l));
+  });
+  return quitados;
+}
+
+/** Bordes de cada columna; las páginas pares e impares se miden aparte. */
+function marcarMargenes(lineas: Linea[]): void {
+  const grupos = new Map<string, Linea[]>();
+  for (const l of lineas) {
+    const k = `${l.pagina % 2}-${l.columna}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k)!.push(l);
+  }
+  for (const g of grupos.values()) {
+    const izq = moda(
+      g.map((l) => l.x0),
+      2,
+    );
+    const der = Math.max(
+      moda(
+        g.map((l) => l.x1),
+        2,
+      ),
+      izq + 50,
+    );
+    for (const l of g) [l.margen, l.derecha] = [izq, der];
+  }
+}
+
+function esTitulo(
+  l: Linea,
+  cuerpo: number,
+  ant: Linea | undefined,
+  sig: Linea | undefined,
+): boolean {
+  const t = textoDe(l).trim();
+  if (!t || t.length > 120 || !/[\p{L}\d]/u.test(t)) return false;
+  const abierto = /[,;]$/.test(t);
+  if (l.tam >= cuerpo * 1.15 && !abierto) return true;
+  const aislado =
+    (!ant || ant.pagina !== l.pagina || l.top - ant.bottom > cuerpo) &&
+    (!sig || sig.pagina !== l.pagina || sig.top - l.bottom > cuerpo * 0.8);
+  if (!aislado || l.tam < cuerpo * 0.95 || t.length >= 80) return false;
+  if (TITULO.test(t) && !abierto) return true;
+  const negras = l.tramos.reduce((n, x) => n + (x.negrita ? x.texto.length : 0), 0);
+  const centrado =
+    Math.abs((l.x0 + l.x1) / 2 - (l.margen + l.derecha) / 2) < 12 && l.x0 > l.margen + 20;
+  const mayusculas = t === t.toUpperCase() && t !== t.toLowerCase();
+  return (negras > 0.8 * textoDe(l).length || (centrado && mayusculas)) && !/[.,]$/.test(t);
+}
+
+/** ¿Empieza un párrafo nuevo en b, siendo a el renglón anterior? */
+function cortaParrafo(a: Linea, b: Linea, interlinea: number): boolean {
+  const [ta, tb] = [textoDe(a).trim(), textoDe(b).trim()];
+  if (Math.abs(a.tam - b.tam) > 0.1 * Math.max(a.tam, b.tam) || VINETA.test(tb)) return true;
+  const fin = FIN_ORACION.test(ta);
+  if (b.tramos[0].sup && NOTA.test(tb) && (fin || /(<<|↩)$/.test(ta))) return true;
+  const sangria = b.x0 - b.margen > 0.7 * b.tam;
+  const sangriaA = a.x0 - a.margen > 0.7 * a.tam;
+  const corta = a.x1 < a.derecha - 0.1 * (a.derecha - a.margen);
+  if (a.pagina === b.pagina && a.banda === b.banda && a.columna === b.columna) {
+    if (b.top - a.top > interlinea * 1.4) return true;
+    if (sangria && !(sangriaA && Math.abs(a.x0 - b.x0) < 2)) return true;
+    if (sangria && sangriaA && fin && (corta || /^[—–]/.test(tb))) return true;
+    return fin && corta;
+  }
+  if (/^\p{Ll}/u.test(tb)) return false;
+  return fin && (sangria || corta);
+}
+
+/** Pega un renglón al párrafo y resuelve el guion de corte. */
+function unir(tramos: Tramo[], nuevos: Tramo[], vocabulario: Map<string, number>): Tramo[] {
+  if (!tramos.length) return nuevos.map((t) => ({ ...t }));
+  const ultimo = tramos[tramos.length - 1];
+  let texto = ultimo.texto.trimEnd();
+  let separador = /[—/]$/.test(texto) && !texto.endsWith(' —') ? '' : ' ';
+  const izq = /(\p{L}+)[-\u00ad\u2010]$/u.exec(texto)?.[1];
+  const der = /^\p{L}+/u.exec(nuevos[0].texto)?.[0];
+  if (izq && der && /^\p{Ll}/u.test(der)) {
+    // "franco-argentino" conserva el guion si así aparece en el resto del libro
+    const veces = (p: string) => vocabulario.get(p.toLowerCase()) ?? 0;
+    if (veces(`${izq}-${der}`) <= veces(izq + der)) texto = texto.slice(0, -1);
+    separador = '';
+  }
+  const previos = tramos.slice(0, -1);
+  const [n, ...resto] = nuevos;
+  if (ultimo.negrita === n.negrita && ultimo.cursiva === n.cursiva && ultimo.sup === n.sup) {
+    return [...previos, { ...ultimo, texto: texto + separador + n.texto }, ...resto];
+  }
+  return [...previos, { ...ultimo, texto: texto + separador }, ...nuevos];
+}
+
+/** `extras` son las imágenes y tablas de cada página, con su altura. */
+export function armarBloques(
+  paginas: Linea[][],
+  extras: { top: number; bloque: Bloque }[][],
+  cuerpo: number,
+  marcadores: EntradaMarcador[],
+): Bloque[] {
+  const lineas = paginas.flat();
+  marcarMargenes(lineas);
+  const vocabulario = new Map<string, number>();
+  for (const l of lineas) {
+    for (const p of textoDe(l)
+      .toLowerCase()
+      .match(/\p{L}+(?:-\p{L}+)*/gu) ?? []) {
+      vocabulario.set(p, (vocabulario.get(p) ?? 0) + 1);
+    }
+  }
+  const saltos: number[] = [];
+  for (let i = 1; i < lineas.length; i++) {
+    const [a, b] = [lineas[i - 1], lineas[i]];
+    const d = b.top - a.top;
+    const juntas = a.pagina === b.pagina && a.banda === b.banda && a.columna === b.columna;
+    if (
+      juntas &&
+      d > 0 &&
+      d < cuerpo * 3 &&
+      Math.abs(a.tam - cuerpo) < 1 &&
+      Math.abs(b.tam - cuerpo) < 1
+    )
+      saltos.push(d);
+  }
+  const interlinea = saltos.length ? moda(saltos, 0.5) : cuerpo * 1.3;
+
+  const bloques: Bloque[] = [];
+  const pendientes = extras.map((e) => [...e].sort((a, b) => a.top - b.top));
+  let actual: Bloque | null = null;
+  let previa: Linea | undefined;
+  const cerrar = () => {
+    if (actual && textoDe(actual).trim()) bloques.push(actual);
+    actual = null;
+  };
+  // las imágenes y tablas entran entre párrafos, nunca en medio de uno
+  const soltar = (pagina: number, hasta: number) => {
+    const p = pendientes[pagina];
+    while (p?.length && p[0].top <= hasta) bloques.push(p.shift()!.bloque);
+  };
+  const nuevo = (tipo: 'p' | 'h', l: Linea): Bloque => ({
+    tipo,
+    pagina: l.pagina,
+    tramos: l.tramos.map((t) => ({ ...t })),
+    nivel: 0,
+    tam: l.tam,
+  });
+
+  let pagina = 0;
+  lineas.forEach((l, i) => {
+    for (; pagina < l.pagina; pagina++) {
+      if (!pendientes[pagina]?.length) continue;
+      cerrar();
+      soltar(pagina, Infinity);
+    }
+    const abierto = actual as Bloque | null;
+    if (esTitulo(l, cuerpo, previa, lineas[i + 1])) {
+      const sigue =
+        abierto?.tipo === 'h' &&
+        abierto.pagina === l.pagina &&
+        Math.abs(abierto.tam - l.tam) < 0.6 &&
+        l.top - previa!.bottom < l.tam * 1.1;
+      if (abierto && sigue) abierto.tramos = unir(abierto.tramos, l.tramos, vocabulario);
+      else {
+        cerrar();
+        soltar(l.pagina, l.top);
+        actual = nuevo('h', l);
+      }
+    } else if (!abierto || abierto.tipo === 'h' || cortaParrafo(previa!, l, interlinea)) {
+      cerrar();
+      soltar(l.pagina, l.top);
+      actual = nuevo('p', l);
+    } else abierto.tramos = unir(abierto.tramos, l.tramos, vocabulario);
+    previa = l;
+  });
+  cerrar();
+  pendientes.forEach((_, n) => soltar(n, Infinity));
+  asignarNiveles(bloques, marcadores);
+  return bloques;
+}
+
+/** Primero mandan los marcadores del PDF; si no hay, el tamaño de la letra. */
+function asignarNiveles(bloques: Bloque[], marcadores: EntradaMarcador[]): void {
+  const tams = [
+    ...new Set(bloques.filter((b) => b.tipo === 'h').map((b) => Math.round(b.tam))),
+  ].sort((a, b) => b - a);
+  const hayIndice = marcadores.length >= 2;
+  const niveles = marcadores.map((m) => m.nivel);
+  const base = Math.min(...niveles, Infinity);
+  const fondo = Math.max(...niveles, 0) - (hayIndice ? base : 0);
+  for (const b of bloques) {
+    if (b.tipo !== 'h' && b.tipo !== 'p') continue;
+    const n = normal(textoDe(b));
+    const deLaPagina = marcadores
+      .filter((m) => m.pagina === b.pagina)
+      .map((m) => ({ ...m, t: normal(m.titulo) }));
+    if (
+      b.tipo === 'p' &&
+      hayIndice &&
+      n &&
+      textoDe(b).length < 120 &&
+      deLaPagina.some((m) => m.t === n)
+    )
+      b.tipo = 'h';
+    if (b.tipo !== 'h') continue;
+    const iguales = deLaPagina.filter(
+      (m) => m.t && n && (m.t === n || (n.length > 5 && (m.t.endsWith(n) || n.endsWith(m.t)))),
+    );
+    const nivel = iguales.length
+      ? Math.min(...iguales.map((m) => m.nivel)) - base + 1
+      : hayIndice
+        ? fondo + 2
+        : tams.indexOf(Math.round(b.tam)) + 1;
+    b.nivel = Math.min(6, nivel);
+  }
+}

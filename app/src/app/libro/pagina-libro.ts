@@ -4,6 +4,7 @@ import { Barra } from '../comun/barra';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe } from '../datos/libro';
+import { ConvertirEpub } from './convertir-epub';
 import { EditorTapa } from './editor-tapa';
 import { LOMO, TAPA } from './encuadre';
 import { HOJAS, Libro3d } from './libro-3d';
@@ -17,13 +18,13 @@ type ConFoto = keyof typeof TITULOS;
 
 @Component({
   selector: 'app-pagina-libro',
-  imports: [RouterLink, Barra, Libro3d, EditorTapa],
+  imports: [RouterLink, Barra, Libro3d, EditorTapa, ConvertirEpub],
   templateUrl: './pagina-libro.html',
   styleUrl: './pagina-libro.css',
 })
 export class PaginaLibro {
   readonly id = input.required<string>();
-  private readonly biblioteca = inject(Biblioteca);
+  protected readonly biblioteca = inject(Biblioteca);
   private readonly router = inject(Router);
   protected readonly cargando = signal(true);
   protected readonly quitando = signal(false);

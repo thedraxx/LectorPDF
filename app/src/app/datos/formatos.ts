@@ -1,4 +1,5 @@
-import { Ficha, Formato } from './libro';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { EntradaIndice, Ficha, Formato } from './libro';
 
 /** Reconoce el formato por el contenido, no por la extensión. */
 export function detectarFormato(datos: ArrayBuffer): Formato | null {
@@ -8,11 +9,15 @@ export function detectarFormato(datos: ArrayBuffer): Formato | null {
   return null;
 }
 
-export async function abrirPdf(datos: ArrayBuffer) {
+export async function abrirPdf(
+  datos: ArrayBuffer,
+  opciones: { fontExtraProperties?: boolean } = {},
+) {
   const pdfjs = await import('pdfjs-dist');
   const base = new URL('pdfjs/', document.baseURI).href;
   pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
   const tarea = pdfjs.getDocument({
+    ...opciones,
     // pdf.js se queda con el buffer: se le pasa una copia
     data: new Uint8Array(datos.slice(0)),
     cMapUrl: base + 'cmaps/',
@@ -71,4 +76,32 @@ async function fichaEpub(datos: ArrayBuffer): Promise<Ficha> {
   } finally {
     libro.destroy();
   }
+}
+
+/** Página y altura a las que apunta un enlace interno. */
+export async function resolverDestino(
+  doc: PDFDocumentProxy,
+  dest: unknown,
+): Promise<{ indice: number; tope: number | null } | null> {
+  const d = typeof dest === 'string' ? await doc.getDestination(dest) : (dest as unknown[] | null);
+  if (d?.[0] == null) return null;
+  type Ref = Parameters<PDFDocumentProxy['getPageIndex']>[0];
+  const indice = typeof d[0] === 'number' ? d[0] : await doc.getPageIndex(d[0] as Ref);
+  const modo = (d[1] as { name?: string } | undefined)?.name;
+  const tope = modo === 'XYZ' ? d[3] : modo === 'FitH' ? d[2] : null;
+  return { indice, tope: typeof tope === 'number' ? tope : null };
+}
+
+export async function leerIndicePdf(doc: PDFDocumentProxy): Promise<EntradaIndice[]> {
+  type Nodo = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number];
+  const salida: EntradaIndice[] = [];
+  const recorrer = async (nodos: Nodo[], nivel: number): Promise<void> => {
+    for (const nodo of nodos) {
+      const d = await resolverDestino(doc, nodo.dest).catch(() => null);
+      if (d) salida.push({ titulo: nodo.title, destino: String(d.indice + 1), nivel });
+      await recorrer(nodo.items ?? [], nivel + 1);
+    }
+  };
+  await recorrer((await doc.getOutline()) ?? [], 0);
+  return salida;
 }

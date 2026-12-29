@@ -123,6 +123,46 @@ export class Biblioteca {
     });
   }
 
+  /** Guarda el EPUB con el mismo aspecto que su PDF. Reemplaza la conversión anterior, si había. */
+  async agregarConversion(pdf: Libro, epub: Blob): Promise<Libro> {
+    const datos = await epub.arrayBuffer();
+    const { titulo, autor, tapa, tapaOriginal, tapaEditada, contratapa } = pdf;
+    const { lomo, colorLomo, colorHojas, color, estante } = pdf;
+    const libro: Libro = {
+      ...{ titulo, autor, tapa, tapaOriginal, tapaEditada, contratapa },
+      ...{ lomo, colorLomo, colorHojas, color, estante },
+      id: await huella(datos),
+      formato: 'epub',
+      agregado: Date.now(),
+      avance: 0,
+      convertidoDe: pdf.id,
+    };
+    await this.base.guardar(libro, datos);
+    const anteriores = this.lista().filter((l) => l.convertidoDe === pdf.id);
+    this.lista.update((l) => [...l, libro]);
+    for (const l of anteriores) await this.quitar(l.id);
+    return libro;
+  }
+
+  async archivo(id: string): Promise<ArrayBuffer> {
+    const datos = await this.base.archivo(id);
+    if (!datos) throw new Error('El libro no está en la biblioteca');
+    return datos;
+  }
+
+  /** Baja el archivo del libro con un nombre legible. */
+  async descargar(l: Libro): Promise<void> {
+    const datos = await this.base.archivo(l.id);
+    if (!datos) return;
+    const tipo = l.formato === 'pdf' ? 'application/pdf' : 'application/epub+zip';
+    const url = URL.createObjectURL(new Blob([datos], { type: tipo }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${l.titulo.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'libro'}.${l.formato}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
   async quitar(id: string): Promise<void> {
     await this.base.borrar(id);
     this.lista.update((l) => l.filter((x) => x.id !== id));

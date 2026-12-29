@@ -214,7 +214,7 @@ export class VistaEpub implements Vista {
           a: { color: `${c.enlace} !important` },
           'img, svg': {
             'max-width': '100% !important',
-            'max-height': '95vh !important',
+            'max-height': '85vh !important',
             'object-fit': 'contain',
           },
         });

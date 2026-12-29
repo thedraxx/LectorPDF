@@ -33,6 +33,8 @@ export interface Libro {
   /** De 1 a 5. */
   puntaje?: number;
   estante?: string;
+  /** Si es un EPUB hecho acá, el id del PDF de origen. */
+  convertidoDe?: string;
 }
 
 export type Estado = 'leyendo' | 'pendiente' | 'leido';
