@@ -22,6 +22,8 @@ npx ng test --watch=false
 npx ng build
 ```
 
+Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/publicar.yml`), si las pruebas pasan.
+
 - `src/app/datos/`: biblioteca, guardado local, preferencias y lectura de archivos
 - `src/app/biblioteca/`: pantalla con los estantes
 - `src/app/libro/`, `anio/` y `autor/`: ficha con el libro en 3D, resumen del año y libros por autor

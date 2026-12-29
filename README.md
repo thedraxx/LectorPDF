@@ -16,7 +16,9 @@ El proyecto recién empieza. Hoy funciona el lector web, que también convierte 
 
 ## Probar el lector
 
-Las instrucciones están en [app/README.md](app/README.md).
+Abrí https://thedraxx.github.io/LectorPDF/. Tus libros quedan en tu navegador: no se suben a ningún lado.
+
+Para correrlo en tu computadora, las instrucciones están en [app/README.md](app/README.md).
 
 ## Probar el conversor
 

@@ -1,0 +1,51 @@
+name: Publicar en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npx ng build --base-href "${{ steps.pages.outputs.base_path }}/"
+      # Pages no conoce las rutas de la app: con 404.html abre igual al recargar /libro/…
+      - run: |
+          cp dist/app/browser/index.html dist/app/browser/404.html
+          cp dist/app/3rdpartylicenses.txt dist/app/browser/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: app/dist/app/browser
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v5
