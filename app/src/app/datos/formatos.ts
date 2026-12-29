@@ -28,7 +28,8 @@ export async function abrirEpub(datos: ArrayBuffer) {
   const libro = ePub(datos.slice(0));
   // epub.js no rechaza `ready` si el archivo está roto: avisa por este evento
   await Promise.race([
-    libro.ready,
+    // `opened` llega cuando terminó de preparar estilos e imágenes: antes no se puede cerrar
+    Promise.all([libro.ready, libro.opened]),
     new Promise((_, falla) => libro.on('openFailed', (e: unknown) => falla(e))),
   ]);
   return libro;

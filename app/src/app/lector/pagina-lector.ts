@@ -1,7 +1,8 @@
 import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Biblioteca } from '../datos/biblioteca';
+import { Diario } from '../datos/diario';
 import { Libro, Lugar } from '../datos/libro';
 import { LETRA, Preferencias } from '../datos/preferencias';
 import { Vista } from './vista';
@@ -19,6 +20,9 @@ export class PaginaLector {
   readonly id = input.required<string>();
   private readonly biblioteca = inject(Biblioteca);
   private readonly titulo = inject(Title);
+  private readonly router = inject(Router);
+  private readonly diario = inject(Diario);
+  private ultimoPaso = 0;
   protected readonly preferencias = inject(Preferencias);
   protected readonly letra = LETRA;
   protected readonly abierto = signal<{ libro: Libro; datos: ArrayBuffer } | null>(null);
@@ -48,7 +52,16 @@ export class PaginaLector {
 
   protected mover(lugar: Lugar): void {
     this.lugar.set(lugar);
+    const ahora = Date.now();
+    if (this.ultimoPaso) this.diario.anotar((ahora - this.ultimoPaso) / 1000);
+    this.ultimoPaso = ahora;
     void this.biblioteca.actualizar(this.id(), lugar);
+  }
+
+  /** Lo decide quien lee: abrir una nota al final del libro no es terminarlo. */
+  protected async terminar(): Promise<void> {
+    await this.biblioteca.actualizar(this.id(), { terminado: Date.now() });
+    await this.router.navigate(['/libro', this.id()]);
   }
 
   protected fallar(): void {

@@ -1,13 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Barra } from '../comun/barra';
+import { LomoLibro } from '../comun/lomo-libro';
+import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
-import { Libro } from '../datos/libro';
-import { Preferencias } from '../datos/preferencias';
-import { TapaLibro } from './tapa-libro';
+import { Libro, estadoDe } from '../datos/libro';
+import { armarEstantes, buscar } from './estantes';
 
 @Component({
   selector: 'app-pagina-biblioteca',
-  imports: [RouterLink, TapaLibro],
+  imports: [RouterLink, Barra, LomoLibro, TapaLibro],
   templateUrl: './pagina-biblioteca.html',
   styleUrl: './pagina-biblioteca.css',
   host: {
@@ -18,29 +20,28 @@ import { TapaLibro } from './tapa-libro';
   },
 })
 export class PaginaBiblioteca {
-  private readonly biblioteca = inject(Biblioteca);
-  protected readonly preferencias = inject(Preferencias);
+  protected readonly biblioteca = inject(Biblioteca);
   protected readonly libros = this.biblioteca.libros;
-  protected readonly actual = computed(() => this.libros().find((l) => l.abierto && l.avance < 1));
+  protected readonly busqueda = signal('');
   protected readonly cargando = signal(true);
-  protected readonly agregando = signal(false);
   protected readonly soltando = signal(false);
-  protected readonly avisos = signal<string[]>([]);
-  protected readonly aQuitar = signal<Libro | null>(null);
+  protected readonly actual = computed(() => this.libros().find((l) => estadoDe(l) === 'leyendo'));
+  protected readonly encontrados = computed(() => buscar(this.libros(), this.busqueda()));
+  protected readonly estantes = computed(() => armarEstantes(this.encontrados()));
 
   constructor() {
     this.biblioteca
       .cargar()
       .catch(() =>
-        this.avisos.set(['El navegador no permite guardar libros. Probá fuera del modo privado.']),
+        this.biblioteca.avisos.set([
+          'El navegador no permite guardar libros. Probá fuera del modo privado.',
+        ]),
       )
       .finally(() => this.cargando.set(false));
   }
 
-  protected elegir(entrada: HTMLInputElement): void {
-    const archivos = Array.from(entrada.files ?? []);
-    entrada.value = '';
-    void this.agregar(archivos);
+  protected porcentaje(l: Libro): number {
+    return Math.floor(l.avance * 100);
   }
 
   protected arrastrar(e: DragEvent): void {
@@ -57,27 +58,6 @@ export class PaginaBiblioteca {
   protected soltar(e: DragEvent): void {
     e.preventDefault();
     this.soltando.set(false);
-    void this.agregar(Array.from(e.dataTransfer?.files ?? []));
-  }
-
-  protected porcentaje(l: Libro): string {
-    if (!l.abierto) return 'Sin empezar';
-    return l.avance >= 1 ? 'Terminado' : `${Math.floor(l.avance * 100)}% leído`;
-  }
-
-  protected async quitar(l: Libro): Promise<void> {
-    this.aQuitar.set(null);
-    await this.biblioteca.quitar(l.id);
-  }
-
-  private async agregar(archivos: File[]): Promise<void> {
-    if (!archivos.length || this.agregando()) return;
-    this.agregando.set(true);
-    this.avisos.set([]);
-    try {
-      this.avisos.set((await this.biblioteca.agregar(archivos)).avisos);
-    } finally {
-      this.agregando.set(false);
-    }
+    void this.biblioteca.recibir(Array.from(e.dataTransfer?.files ?? []));
   }
 }

@@ -1,0 +1,71 @@
+<app-barra />
+<main class="pagina">
+  @if (libro(); as l) {
+    <div class="ficha">
+      <app-libro-3d [libro]="l" />
+      <div class="datos">
+        <h1>{{ l.titulo }}</h1>
+        @if (l.autor) {
+          <p class="autor">
+            <a [routerLink]="['/autor', l.autor]">{{ l.autor }}</a>
+          </p>
+        }
+        <p class="suave">
+          {{ estado(l) }}
+        </p>
+        <div class="acciones">
+          <a class="boton" [routerLink]="['/leer', l.id]">{{ accion(l) }}</a>
+          <button type="button" (click)="alternarLeido(l)">
+            {{ l.terminado ? 'Marcar como no leído' : 'Marcar como leído' }}
+          </button>
+        </div>
+
+        <fieldset>
+          <legend>Tu puntaje</legend>
+          @for (n of notas; track n) {
+            <button
+              type="button"
+              class="estrella"
+              [class.llena]="n <= (l.puntaje ?? 0)"
+              [attr.aria-pressed]="n === l.puntaje"
+              [attr.aria-label]="n + ' de 5'"
+              (click)="cambiar({ puntaje: n === l.puntaje ? undefined : n })"
+            >
+              ★
+            </button>
+          }
+        </fieldset>
+
+        <label
+          >Estante
+          <input
+            #e
+            list="estantes"
+            maxlength="40"
+            placeholder="Por ejemplo, Favoritos"
+            [value]="l.estante ?? ''"
+            (change)="cambiar({ estante: e.value.trim() || undefined })"
+          />
+          <datalist id="estantes">
+            @for (n of estantes(); track n) {
+              <option [value]="n"></option>
+            }
+          </datalist>
+        </label>
+
+        @if (quitando()) {
+          <p>¿Quitar este libro? También se borran tu avance y tu puntaje.</p>
+          <div class="acciones">
+            <button type="button" (click)="quitar()">Quitar libro</button>
+            <button type="button" (click)="quitando.set(false)">Conservar</button>
+          </div>
+        } @else {
+          <button type="button" class="enlace" (click)="quitando.set(true)">Quitar libro</button>
+        }
+      </div>
+    </div>
+  } @else if (!cargando()) {
+    <h1>Este libro no está en tu biblioteca</h1>
+    <p><a routerLink="/">Volver a la biblioteca</a></p>
+  }
+</main>

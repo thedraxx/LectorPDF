@@ -20,8 +20,8 @@
 }
 :root[data-tema='oscuro'] {
   color-scheme: dark;
-  --fondo: #14202e;
-  --pared: #1e2e40;
+  --fondo: #0f1a27;
+  --pared: #18273a;
   --estante: #54697f;
   --tinta: #dbe4ec;
   --tinta-suave: #a0b2c3;
@@ -91,4 +91,46 @@ button.principal {
   * {
     transition: none !important;
   }
+}
+
+h1 {
+  font-size: clamp(2.6rem, 9vw, 5.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+a {
+  color: inherit;
+}
+.pagina {
+  max-width: 1280px;
+  margin: auto;
+  padding: 1.5rem clamp(1rem, 4vw, 3rem) 7rem;
+}
+.suave {
+  color: var(--tinta-suave);
+}
+input,
+select {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--estante);
+  border-radius: 4px;
+  background: var(--fondo);
+  color: inherit;
+  font: inherit;
+}
+a.boton {
+  display: inline-block;
+  padding: 0.6rem 1.2rem;
+  border-radius: 4px;
+  background: var(--accion);
+  color: var(--sobre-accion);
+  font-weight: 700;
+  text-decoration: none;
 }

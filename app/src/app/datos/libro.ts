@@ -17,6 +17,20 @@ export interface Libro {
   lugar?: string;
   /** Marcas de posición de un EPUB: calcularlas tarda, así que se guardan. */
   marcas?: string;
+  /** Color dominante de la tapa, para pintar el lomo. */
+  color?: string;
+  /** Fecha en que se marcó como leído. */
+  terminado?: number;
+  /** De 1 a 5. */
+  puntaje?: number;
+  estante?: string;
+}
+
+export type Estado = 'leyendo' | 'pendiente' | 'leido';
+
+export function estadoDe(l: Libro): Estado {
+  if (l.terminado) return 'leido';
+  return l.abierto ? 'leyendo' : 'pendiente';
 }
 
 export interface Ficha {

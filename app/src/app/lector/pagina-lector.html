@@ -102,6 +102,10 @@
         <span>{{ lugar()?.lugar || 'Abriendo…' }}</span><span>{{ porcentaje() }}%</span>
       </p>
     </div>
-    <button type="button" (click)="vista()?.siguiente()">Siguiente</button>
+    @if ((lugar()?.avance ?? 0) >= 1 && !a.libro.terminado) {
+      <button type="button" class="principal" (click)="terminar()">Marcar como leído</button>
+    } @else {
+      <button type="button" (click)="vista()?.siguiente()">Siguiente</button>
+    }
   </footer>
 }

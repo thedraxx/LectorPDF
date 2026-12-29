@@ -19,7 +19,7 @@ import { Vista } from './vista';
 
 const TEMAS = {
   claro: { fondo: '#ffffff', tinta: '#16283d', enlace: '#1f5fa8' },
-  oscuro: { fondo: '#14202e', tinta: '#dbe4ec', enlace: '#8fc1f0' },
+  oscuro: { fondo: '#0f1a27', tinta: '#dbe4ec', enlace: '#8fc1f0' },
 };
 
 @Component({

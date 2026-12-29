@@ -1,0 +1,127 @@
+.cabecera {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+}
+.cabecera div {
+  display: flex;
+  gap: 0.4rem;
+}
+.cabecera button {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3rem clamp(1.5rem, 6vw, 6rem);
+  align-items: end;
+}
+.pila {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 14px solid var(--estante);
+}
+.pila li {
+  max-width: 100%;
+}
+.pila li:nth-child(3n + 1) {
+  translate: -10px;
+}
+.pila li:nth-child(3n + 2) {
+  translate: 8px;
+}
+.pila a {
+  display: block;
+  text-decoration: none;
+}
+.pila .nada {
+  max-width: 34ch;
+  padding: 3rem 0;
+  translate: none;
+}
+.grande strong {
+  display: block;
+  font: 800 clamp(5rem, 16vw, 11rem)/0.85 var(--titulos);
+  letter-spacing: -0.05em;
+}
+.grande {
+  font-size: 1.25rem;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1.5rem 0;
+}
+.meta p {
+  flex: 1 1 12rem;
+}
+progress {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 0;
+  background: var(--pared);
+}
+progress::-webkit-progress-bar {
+  background: var(--pared);
+}
+progress::-webkit-progress-value {
+  background: var(--cinta);
+}
+progress::-moz-progress-bar {
+  background: var(--cinta);
+}
+dl {
+  margin: 1.5rem 0 2rem;
+}
+dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--estante);
+}
+dd {
+  margin: 0;
+  font: 700 1.15rem var(--titulos);
+}
+.dias {
+  display: flex;
+  gap: 4px;
+  height: 130px;
+  margin: 0.8rem 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+.dias li {
+  flex: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: end;
+  text-align: center;
+  position: relative;
+}
+.barra {
+  min-height: 2px;
+  background: var(--accion);
+}
+.letra {
+  font-size: 0.8rem;
+  color: var(--tinta-suave);
+}
+@media (max-width: 760px) {
+  .columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .datos {
+    order: -1;
+  }
+}

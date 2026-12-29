@@ -1,0 +1,110 @@
+<app-barra />
+<main class="pagina">
+  <div class="cabecera">
+    <h1>Tu {{ anio() }}</h1>
+    <div>
+      <button type="button" aria-label="Año anterior" (click)="anio.set(anio() - 1)">‹</button>
+      <button
+        type="button"
+        aria-label="Año siguiente"
+        [disabled]="anio() >= esteAnio"
+        (click)="anio.set(anio() + 1)"
+      >
+        ›
+      </button>
+    </div>
+  </div>
+
+  <div class="columnas">
+    <section>
+      <h2 class="oculto">Libros leídos</h2>
+      <!-- column-reverse: el primero que terminaste queda abajo de la pila -->
+      <ul class="pila">
+        @for (l of resumen().leidos; track l.id) {
+          <li>
+            <a [routerLink]="['/libro', l.id]" [attr.aria-label]="l.titulo"
+              ><app-lomo-libro [libro]="l" [acostado]="true"
+            /></a>
+          </li>
+        } @empty {
+          <li class="nada">
+            Todavía no hay libros en la pila. Cuando termines uno, marcalo como leído y aparece acá.
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="datos">
+      <p class="grande">
+        <strong>{{ resumen().leidos.length }}</strong>
+        {{ resumen().leidos.length === 1 ? 'libro leído' : 'libros leídos' }}
+      </p>
+
+      @if (anio() === esteAnio) {
+        <div class="meta">
+          <p>
+            @if (!preferencias.meta()) {
+              Sin meta para este año
+            } @else if (faltan() > 0) {
+              {{ faltan() === 1 ? 'Falta 1' : 'Faltan ' + faltan() }} para tu meta de
+              {{ preferencias.meta() }}
+            } @else {
+              Cumpliste tu meta de {{ preferencias.meta() }}
+            }
+          </p>
+          <button
+            type="button"
+            aria-label="Bajar la meta"
+            [disabled]="!preferencias.meta()"
+            (click)="preferencias.cambiarMeta(-1)"
+          >
+            −
+          </button>
+          <button type="button" aria-label="Subir la meta" (click)="preferencias.cambiarMeta(1)">
+            +
+          </button>
+          @if (preferencias.meta()) {
+            <progress
+              [max]="preferencias.meta()"
+              [value]="resumen().leidos.length"
+              aria-label="Avance de la meta"
+            ></progress>
+          }
+        </div>
+      }
+
+      <dl>
+        <div>
+          <dt>Tiempo leyendo</dt>
+          <dd>{{ tiempo() }}</dd>
+        </div>
+        <div>
+          <dt>Días con lectura</dt>
+          <dd>{{ resumen().dias }}</dd>
+        </div>
+        <div>
+          <dt>Puntaje promedio</dt>
+          <dd>{{ promedio() ?? 'Sin puntajes' }}</dd>
+        </div>
+      </dl>
+
+      @if (anio() === esteAnio) {
+        <h2>Últimas dos semanas</h2>
+        @if (hayTiempo()) {
+          <ol class="dias">
+            @for (d of dias(); track $index) {
+              <li [title]="fecha(d.dia) + ': ' + d.minutos + ' min'">
+                <span class="oculto">{{ fecha(d.dia) }}: {{ d.minutos }} minutos</span>
+                <span class="barra" [style.height.%]="(d.minutos / maximo()) * 100"></span>
+                <span class="letra" aria-hidden="true">{{ inicial(d.dia) }}</span>
+              </li>
+            }
+          </ol>
+          <p class="suave">El día más alto fue de {{ maximo() }} min.</p>
+        } @else {
+          <p class="suave">Leé un rato y acá vas a ver cuánto tiempo le dedicaste cada día.</p>
+        }
+      }
+    </section>
+  </div>
+</main>

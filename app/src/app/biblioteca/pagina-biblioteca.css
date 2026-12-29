@@ -5,142 +5,99 @@
 :host(.soltando) {
   box-shadow: inset 0 0 0 6px var(--cinta);
 }
-header {
+.cabecera {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: center;
-  padding: 1rem clamp(1rem, 4vw, 3rem);
-}
-header h1 {
-  margin-right: auto;
-  font-size: 1.4rem;
-}
-.avisos {
-  display: flex;
-  gap: 1rem;
-  align-items: start;
+  gap: 1rem 2rem;
+  align-items: end;
   justify-content: space-between;
-  margin: 0 clamp(1rem, 4vw, 3rem) 1rem;
-  padding: 0.8rem 1rem;
-  border-left: 4px solid var(--cinta);
-  background: var(--pared);
+  margin-bottom: 2rem;
 }
-.avisos ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-wrap: anywhere;
+.cabecera input {
+  flex: 0 1 17rem;
 }
 .actual {
   display: grid;
-  grid-template-columns: minmax(110px, 190px) minmax(0, 1fr);
-  gap: clamp(1.2rem, 4vw, 3rem);
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  gap: clamp(1rem, 3vw, 2.5rem);
   align-items: end;
-  padding: 1.5rem clamp(1rem, 4vw, 3rem) 2.5rem;
+  margin-bottom: 3rem;
 }
 .actual h2 {
-  font-size: clamp(1.6rem, 5vw, 3rem);
-  font-weight: 500;
+  font-size: clamp(1.4rem, 3.5vw, 2.4rem);
   overflow-wrap: anywhere;
 }
-.actual p {
-  color: var(--tinta-suave);
-}
-.actual .lugar {
-  margin-top: 0.8rem;
-  color: var(--tinta);
-}
-.boton {
-  display: inline-block;
+.actual .boton {
   margin-top: 1rem;
-  padding: 0.6rem 1.1rem;
-  border-radius: 4px;
-  background: var(--accion);
-  color: var(--sobre-accion);
-  font-weight: 700;
-  text-decoration: none;
 }
-.estantes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+.numero {
+  font: 800 clamp(3rem, 12vw, 9rem)/0.8 var(--titulos);
+  letter-spacing: -0.05em;
+}
+.numero span {
+  font-size: 0.4em;
+  color: var(--cinta);
+}
+.estante {
+  margin-bottom: 2.4rem;
+}
+.estante h2 {
+  margin-bottom: 0.5rem;
+}
+.estante h2 span {
+  font-weight: 400;
+}
+/* cada fila mide lo mismo, y la tabla del estante se repite debajo de cada una */
+.estante ul {
+  --fila: 226px;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 3px;
   margin: 0;
-  padding: 2.5rem clamp(1rem, 4vw, 3rem);
+  padding: 0 14px;
   list-style: none;
-  background: var(--pared);
-  row-gap: 2.2rem;
-  min-height: 45dvh;
-  align-content: start;
+  background: repeating-linear-gradient(
+    var(--pared) 0 212px,
+    var(--estante) 212px 215px,
+    color-mix(in srgb, var(--estante) 60%, #000) 215px var(--fila)
+  );
 }
-/* cada libro se apoya en el estante; el borde continuo entre celdas forma la madera */
-.estantes li {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 2;
-  row-gap: 0;
-}
-.estantes li > a {
+.estante li {
+  height: var(--fila);
+  padding-bottom: 14px;
   display: flex;
   align-items: end;
-  padding: 8px 14px 0;
-  border-bottom: 8px solid var(--estante);
 }
-.estantes app-tapa-libro {
-  width: 100%;
-  max-width: 160px;
+.estante a {
+  display: block;
+  text-decoration: none;
+  transition: translate 0.15s;
 }
-.ficha {
-  padding: 0.6rem 14px 0;
+.estante a:hover,
+.estante a:focus-visible {
+  translate: 0 -8px;
 }
-.titulo {
-  font: 600 1rem/1.3 var(--titulos);
-  overflow-wrap: anywhere;
+.frente {
+  width: 122px;
+  margin-right: 10px;
 }
-.estado,
-.confirmar {
-  font-size: 0.9rem;
-  color: var(--tinta-suave);
-}
-.ficha button {
-  min-height: 2rem;
-  margin: 0.3rem 0.3rem 0 0;
-  padding: 0.1rem 0.6rem;
-  font-size: 0.9rem;
-}
-.ficha .quitar {
-  padding-inline: 0;
-  border-color: transparent;
-  color: var(--tinta-suave);
-  text-decoration: underline;
+.sin {
+  padding: 3rem 0;
 }
 .vacia {
   display: grid;
-  justify-items: start;
-  gap: 1rem;
-  padding: 14vh clamp(1rem, 4vw, 3rem);
-  background: var(--pared);
-  border-bottom: 8px solid var(--estante);
-}
-.vacia h2 {
-  font-size: clamp(2rem, 6vw, 3.5rem);
-  font-weight: 500;
+  gap: 1.5rem;
+  padding: 12vh 0 4rem;
+  border-bottom: 14px solid var(--estante);
 }
 .vacia p {
   max-width: 55ch;
 }
-/* prolonga el último estante hasta el borde */
-.estantes {
-  overflow-x: clip;
-}
-.estantes li:last-child > a {
-  position: relative;
-}
-.estantes li:last-child > a::after {
-  position: absolute;
-  bottom: -8px;
-  left: 100%;
-  width: 100vw;
-  height: 8px;
-  background: var(--estante);
-  content: '';
+@media (max-width: 640px) {
+  .actual {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .numero {
+    display: none;
+  }
 }

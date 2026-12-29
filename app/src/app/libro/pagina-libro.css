@@ -1,0 +1,53 @@
+.ficha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 2rem clamp(1rem, 5vw, 5rem);
+  align-items: center;
+}
+.datos {
+  display: grid;
+  gap: 1.1rem;
+  justify-items: start;
+}
+h1 {
+  font-size: clamp(2.2rem, 5.5vw, 4.2rem);
+}
+.autor {
+  font-size: 1.25rem;
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.estrella {
+  padding: 0 0.3rem 0 0;
+  border: 0;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--estante);
+}
+.estrella.llena {
+  color: var(--cinta);
+}
+label {
+  display: grid;
+  gap: 0.2rem;
+}
+.enlace {
+  padding: 0;
+  border: 0;
+  color: var(--tinta-suave);
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .ficha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

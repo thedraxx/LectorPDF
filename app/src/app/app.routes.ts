@@ -8,5 +8,20 @@ export const routes: Routes = [
     loadComponent: () => import('./lector/pagina-lector').then((m) => m.PaginaLector),
     title: 'LectorPDF',
   },
+  {
+    path: 'libro/:id',
+    loadComponent: () => import('./libro/pagina-libro').then((m) => m.PaginaLibro),
+    title: 'Ficha, LectorPDF',
+  },
+  {
+    path: 'anio',
+    loadComponent: () => import('./anio/pagina-anio').then((m) => m.PaginaAnio),
+    title: 'Tu año, LectorPDF',
+  },
+  {
+    path: 'autor/:nombre',
+    loadComponent: () => import('./autor/pagina-autor').then((m) => m.PaginaAutor),
+    title: 'Autor, LectorPDF',
+  },
   { path: '**', redirectTo: '' },
 ];

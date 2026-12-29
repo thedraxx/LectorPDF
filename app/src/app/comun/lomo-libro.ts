@@ -1,0 +1,81 @@
+import { Component, computed, input } from '@angular/core';
+import { tintaSobre } from '../datos/color';
+import { Libro } from '../datos/libro';
+
+/** Medidas estables a partir de la huella, para que el estante no sea uniforme. */
+export function medidas(l: Libro): { alto: number; grosor: number } {
+  const n = parseInt(l.id.slice(0, 6), 16) || 0;
+  return { alto: 158 + (n % 5) * 8, grosor: 38 + (n % 4) * 5 };
+}
+
+@Component({
+  selector: 'app-lomo-libro',
+  template: `
+    <span class="titulo">{{ libro().titulo }}</span>
+    @if (!acostado() && libro().avance > 0 && !libro().terminado) {
+      <span class="cinta"></span>
+    }
+  `,
+  host: {
+    '[style.background-color]': 'color()',
+    '[style.color]': 'tinta()',
+    '[style.--alto.px]': 'medida().alto',
+    '[style.--grosor.px]': 'medida().grosor',
+    '[class.acostado]': 'acostado()',
+  },
+  styles: `
+    :host {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--grosor);
+      height: var(--alto);
+      padding: 10px 2px;
+      border-radius: 3px 3px 1px 1px;
+      box-shadow:
+        inset 4px 0 5px -3px #fff5,
+        inset -5px 0 6px -3px #0007;
+    }
+    .titulo {
+      writing-mode: vertical-rl;
+      max-height: 100%;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font: 700 0.85rem/1.15 var(--titulos);
+    }
+    .cinta {
+      position: absolute;
+      top: -13px;
+      right: 7px;
+      width: 9px;
+      height: 14px;
+      background: var(--cinta);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 4px), 0 100%);
+    }
+    :host(.acostado) {
+      width: calc(var(--alto) * 1.5);
+      max-width: 100%;
+      height: var(--grosor);
+      padding: 2px 14px;
+      justify-content: start;
+      border-radius: 3px;
+      box-shadow:
+        inset 0 4px 5px -3px #fff5,
+        inset 0 -5px 6px -3px #0007;
+    }
+    :host(.acostado) .titulo {
+      writing-mode: horizontal-tb;
+      -webkit-line-clamp: 1;
+    }
+  `,
+})
+export class LomoLibro {
+  readonly libro = input.required<Libro>();
+  readonly acostado = input(false);
+  protected readonly color = computed(() => this.libro().color ?? '#1f3a5f');
+  protected readonly tinta = computed(() => tintaSobre(this.color()));
+  protected readonly medida = computed(() => medidas(this.libro()));
+}

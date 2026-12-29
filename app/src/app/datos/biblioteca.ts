@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { BaseLocal } from './base-local';
+import { colorDeTapa } from './color';
 import { detectarFormato, leerFicha } from './formatos';
 import { Libro } from './libro';
 
@@ -13,6 +14,8 @@ export class Biblioteca {
   private readonly base = inject(BaseLocal);
   private readonly lista = signal<Libro[]>([]);
   private carga?: Promise<void>;
+  readonly agregando = signal(false);
+  readonly avisos = signal<string[]>([]);
 
   /** Los últimos leídos primero; después, los últimos agregados. */
   readonly libros = computed(() =>
@@ -21,7 +24,32 @@ export class Biblioteca {
 
   /** Lee la base una sola vez, aunque la pidan varias pantallas. */
   cargar(): Promise<void> {
-    return (this.carga ??= this.base.listar().then((l) => this.lista.set(l)));
+    return (this.carga ??= this.base.listar().then((l) => {
+      this.lista.set(l);
+      void this.completarColores(l);
+    }));
+  }
+
+  /** Los libros guardados antes de que existieran los lomos no tienen color. */
+  private async completarColores(libros: Libro[]): Promise<void> {
+    for (const l of libros) {
+      const color = !l.color && l.tapa ? await colorDeTapa(l.tapa) : undefined;
+      if (color) await this.actualizar(l.id, { color });
+    }
+  }
+
+  /** Agrega y deja los avisos a la vista en cualquier pantalla. */
+  async recibir(archivos: File[]): Promise<void> {
+    if (!archivos.length || this.agregando()) return;
+    this.agregando.set(true);
+    this.avisos.set([]);
+    try {
+      this.avisos.set((await this.agregar(archivos)).avisos);
+    } catch {
+      this.avisos.set(['El navegador no permite guardar libros. Probá fuera del modo privado.']);
+    } finally {
+      this.agregando.set(false);
+    }
   }
 
   async agregar(archivos: File[]): Promise<Resultado> {
@@ -47,6 +75,7 @@ export class Biblioteca {
           titulo: ficha.titulo || archivo.name.replace(/\.(pdf|epub)$/i, ''),
           autor: ficha.autor,
           tapa: ficha.tapa,
+          color: ficha.tapa && (await colorDeTapa(ficha.tapa)),
           agregado: Date.now(),
           avance: 0,
         };

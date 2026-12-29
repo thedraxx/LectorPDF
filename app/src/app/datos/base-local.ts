@@ -5,15 +5,20 @@ import { Libro } from './libro';
 interface Esquema extends DBSchema {
   libros: { key: string; value: Libro };
   archivos: { key: string; value: ArrayBuffer };
+  /** Segundos de lectura por día, con clave AAAA-MM-DD. */
+  diario: { key: string; value: number };
 }
 
 /** Guarda fichas y archivos en IndexedDB. Van separados para listar sin cargar los libros. */
 @Injectable({ providedIn: 'root' })
 export class BaseLocal {
-  private readonly db: Promise<IDBPDatabase<Esquema>> = openDB<Esquema>('lector-pdf', 1, {
-    upgrade(db) {
-      db.createObjectStore('libros');
-      db.createObjectStore('archivos');
+  private readonly db: Promise<IDBPDatabase<Esquema>> = openDB<Esquema>('lector-pdf', 2, {
+    upgrade(db, desde) {
+      if (desde < 1) {
+        db.createObjectStore('libros');
+        db.createObjectStore('archivos');
+      }
+      if (desde < 2) db.createObjectStore('diario');
     },
   });
 
@@ -38,6 +43,18 @@ export class BaseLocal {
     if (nuevo) await tx.store.put(nuevo, id);
     await tx.done;
     return nuevo;
+  }
+
+  async sumarTiempo(dia: string, segundos: number): Promise<void> {
+    const tx = (await this.db).transaction('diario', 'readwrite');
+    await tx.store.put(((await tx.store.get(dia)) ?? 0) + segundos, dia);
+    await tx.done;
+  }
+
+  async diario(): Promise<Map<string, number>> {
+    const tx = (await this.db).transaction('diario');
+    const [dias, segundos] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()]);
+    return new Map(dias.map((d, i) => [d, segundos[i]]));
   }
 
   async archivo(id: string): Promise<ArrayBuffer | undefined> {

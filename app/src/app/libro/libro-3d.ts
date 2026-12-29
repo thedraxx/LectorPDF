@@ -1,0 +1,132 @@
+import { Component, ElementRef, inject, input, signal } from '@angular/core';
+import { LomoLibro } from '../comun/lomo-libro';
+import { TapaLibro } from '../comun/tapa-libro';
+import { Libro } from '../datos/libro';
+
+/** Libro que se gira arrastrando. Es decorativo: los datos están en la ficha. */
+@Component({
+  selector: 'app-libro-3d',
+  imports: [TapaLibro, LomoLibro],
+  template: `
+    <div class="cuerpo" [style.transform]="'rotateX(' + x() + 'deg) rotateY(' + y() + 'deg)'">
+      <div class="cara tapa"><app-tapa-libro [libro]="libro()" /></div>
+      <div class="cara atras" [style.background]="libro().color ?? '#1f3a5f'"></div>
+      <div class="cara lomo"><app-lomo-libro [libro]="libro()" /></div>
+      <div class="cara hojas"></div>
+      <div class="cara arriba"></div>
+      <div class="cara abajo"></div>
+    </div>
+  `,
+  host: {
+    'aria-hidden': 'true',
+    '(pointerdown)': 'agarrar($event)',
+    '(pointermove)': 'girar($event)',
+    '(pointerup)': 'agarrado = false',
+    '(pointercancel)': 'agarrado = false',
+  },
+  styles: `
+    :host {
+      --w: min(250px, 56vw);
+      --h: calc(var(--w) * 1.5);
+      --d: 44px;
+      display: grid;
+      place-items: center;
+      height: calc(var(--h) + 70px);
+      perspective: 1100px;
+      touch-action: pan-y;
+      cursor: grab;
+      user-select: none;
+    }
+    .cuerpo {
+      position: relative;
+      width: var(--w);
+      height: var(--h);
+      transform-style: preserve-3d;
+    }
+    .cara {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      overflow: hidden;
+      backface-visibility: hidden;
+      translate: -50% -50%;
+    }
+    .tapa,
+    .atras {
+      width: var(--w);
+      height: var(--h);
+    }
+    .tapa {
+      transform: translateZ(calc(var(--d) / 2));
+      background: var(--accion);
+    }
+    .tapa ::ng-deep :is(img, .lisa) {
+      width: var(--w);
+      height: var(--h);
+      object-fit: cover;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .atras {
+      transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
+    }
+    .lomo,
+    .hojas {
+      width: var(--d);
+      height: var(--h);
+    }
+    .lomo {
+      transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+    }
+    .lomo app-lomo-libro {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+    }
+    .lomo ::ng-deep .titulo {
+      font-size: 1.1rem;
+    }
+    .lomo ::ng-deep .cinta {
+      display: none;
+    }
+    .hojas,
+    .arriba,
+    .abajo {
+      background: repeating-linear-gradient(90deg, #e9e7e1 0 2px, #cfccc3 2px 3px);
+    }
+    .hojas {
+      transform: rotateY(90deg) translateZ(calc(var(--w) / 2 - 3px));
+    }
+    .arriba,
+    .abajo {
+      width: var(--w);
+      height: var(--d);
+      background: repeating-linear-gradient(#e9e7e1 0 2px, #cfccc3 2px 3px);
+    }
+    .arriba {
+      transform: rotateX(90deg) translateZ(calc(var(--h) / 2 - 3px));
+    }
+    .abajo {
+      transform: rotateX(-90deg) translateZ(calc(var(--h) / 2 - 3px));
+    }
+  `,
+})
+export class Libro3d {
+  readonly libro = input.required<Libro>();
+  protected readonly x = signal(-6);
+  protected readonly y = signal(30);
+  protected agarrado = false;
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  protected agarrar(e: PointerEvent): void {
+    e.preventDefault();
+    this.agarrado = true;
+    this.el.setPointerCapture(e.pointerId);
+  }
+
+  protected girar(e: PointerEvent): void {
+    if (!this.agarrado) return;
+    this.y.update((v) => v + e.movementX * 0.6);
+    this.x.update((v) => Math.max(-35, Math.min(35, v - e.movementY * 0.3)));
+  }
+}
