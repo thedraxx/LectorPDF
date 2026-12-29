@@ -115,3 +115,24 @@ form {
   gap: 0.8rem;
   width: min(30rem, 100%);
 }
+
+.formatos {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--boton);
+}
+.formatos span {
+  padding: 0 0.4rem 0 0.9rem;
+  color: var(--tinta-suave);
+}
+.formatos button {
+  min-height: 2.15rem;
+  background: none;
+}
+.formatos button[aria-pressed='true'] {
+  background: var(--fondo);
+  font-weight: 700;
+}

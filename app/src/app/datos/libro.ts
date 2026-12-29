@@ -5,7 +5,12 @@ export interface Libro {
   id: string;
   titulo: string;
   autor: string;
+  /** Formato del archivo que se agregó. */
   formato: Formato;
+  /** Si el PDF se convirtió, la clave del archivo EPUB. */
+  epub?: string;
+  /** Formato en el que se está leyendo. Sin él es `formato`. `posicion` se refiere a este. */
+  leyendoEn?: Formato;
   tapa?: Blob;
   /** La tapa que traía el archivo. Se guarda solo si `tapa` fue reemplazada a mano. */
   tapaOriginal?: Blob;
@@ -24,6 +29,8 @@ export interface Libro {
   avance: number;
   /** Texto para mostrar: "Página 12 de 97" o "Capítulo 3". */
   lugar?: string;
+  /** Texto del lugar donde quedó la lectura, para encontrarlo en el otro formato. */
+  fragmentos?: string[];
   /** Marcas de posición de un EPUB: calcularlas tarda, así que se guardan. */
   marcas?: string;
   /** Color dominante de la tapa, para pintar el lomo. */
@@ -35,8 +42,28 @@ export interface Libro {
   estante?: string;
   /** Versión del método que sacó tapa y título del archivo. */
   revision?: number;
-  /** Si es un EPUB hecho acá, el id del PDF de origen. */
+  /** Versiones anteriores guardaban el EPUB como otro libro: `unificar` los junta. */
   convertidoDe?: string;
+}
+
+export const formatoActivo = (l: Libro): Formato => l.leyendoEn ?? l.formato;
+
+/** Clave del archivo de un libro en el formato pedido. */
+export const claveDe = (l: Libro, f: Formato): string | undefined =>
+  f === l.formato ? l.id : f === 'epub' ? l.epub : undefined;
+
+/**
+ * Cambios para seguir en otro formato. La página de un PDF no existe en el EPUB: se conserva el
+ * porcentaje y un fragmento del texto, y el lector busca ese punto al abrir.
+ */
+export function cambioDeFormato(l: Libro, f: Formato): Partial<Libro> {
+  if (f === formatoActivo(l)) return {};
+  return {
+    leyendoEn: f,
+    posicion: undefined,
+    lugar: undefined,
+    avance: l.terminado ? 0 : l.avance,
+  };
 }
 
 export type Estado = 'leyendo' | 'pendiente' | 'leido';
@@ -56,6 +83,7 @@ export interface Lugar {
   posicion: string;
   avance: number;
   lugar: string;
+  fragmentos: string[] | undefined;
 }
 
 export interface EntradaIndice {

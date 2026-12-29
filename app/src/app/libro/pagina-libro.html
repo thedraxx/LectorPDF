@@ -113,7 +113,9 @@
             </p>
           }
         }
-        <p class="suave">{{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}. {{ estado(l) }}</p>
+        <p class="suave">
+          {{ l.epub ? 'PDF y EPUB' : l.formato === 'pdf' ? 'PDF' : 'EPUB' }}. {{ estado(l) }}
+        </p>
         <div class="acciones">
           <a class="boton" [routerLink]="['/leer', l.id]">{{ accion(l) }}</a>
           <button type="button" (click)="alternarLeido(l)">
@@ -121,6 +123,20 @@
           </button>
         </div>
 
+        @if (l.epub) {
+          <div class="formatos" role="group" aria-label="Leer en">
+            <span>Leer en</span>
+            @for (f of formatos; track f) {
+              <button
+                type="button"
+                [attr.aria-pressed]="activo(l) === f"
+                (click)="biblioteca.elegirFormato(l, f)"
+              >
+                {{ f === 'pdf' ? 'PDF' : 'EPUB' }}
+              </button>
+            }
+          </div>
+        }
         @if (l.formato === 'pdf') {
           <app-convertir-epub [libro]="l" />
         }
@@ -169,8 +185,8 @@
             <button type="button" class="enlace" (click)="editandoDatos.set(true)">
               Editar título y autor
             </button>
-            <button type="button" class="enlace" (click)="biblioteca.descargar(l)">
-              Descargar archivo
+            <button type="button" class="enlace" (click)="biblioteca.descargar(l, l.formato)">
+              Descargar {{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}
             </button>
             <button type="button" class="enlace" (click)="quitando.set(true)">Quitar libro</button>
           </div>

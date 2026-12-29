@@ -65,11 +65,32 @@ export class BaseLocal {
     return (await this.db).get('archivos', id);
   }
 
+  /** Guarda el EPUB de un PDF y borra la conversión anterior, si había. */
+  async guardarEpub(id: string, clave: string, datos: ArrayBuffer): Promise<void> {
+    const tx = (await this.db).transaction(['libros', 'archivos'], 'readwrite');
+    const [libros, archivos] = [tx.objectStore('libros'), tx.objectStore('archivos')];
+    const libro = await libros.get(id);
+    if (libro) {
+      await archivos.put(datos, clave);
+      if (libro.epub && libro.epub !== clave) await archivos.delete(libro.epub);
+      await libros.put({ ...libro, epub: clave }, id);
+    }
+    await tx.done;
+  }
+
+  /** Reemplaza dos libros por uno. Los archivos de los dos se conservan. */
+  async unir(libro: Libro, sobra: string): Promise<void> {
+    const tx = (await this.db).transaction('libros', 'readwrite');
+    await Promise.all([tx.store.put(libro, libro.id), tx.store.delete(sobra), tx.done]);
+  }
+
   async borrar(id: string): Promise<void> {
     const tx = (await this.db).transaction(['libros', 'archivos'], 'readwrite');
+    const epub = (await tx.objectStore('libros').get(id))?.epub;
     await Promise.all([
       tx.objectStore('libros').delete(id),
       tx.objectStore('archivos').delete(id),
+      ...(epub ? [tx.objectStore('archivos').delete(epub)] : []),
       tx.done,
     ]);
   }

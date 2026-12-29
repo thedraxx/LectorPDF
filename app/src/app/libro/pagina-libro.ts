@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
-import { Libro, estadoDe } from '../datos/libro';
+import { Libro, estadoDe, formatoActivo } from '../datos/libro';
 import { ConvertirEpub } from './convertir-epub';
 import { EditorTapa } from './editor-tapa';
 import { LOMO, TAPA } from './encuadre';
@@ -36,6 +36,8 @@ export class PaginaLibro {
   /** Color que se está eligiendo: se ve en el libro, pero todavía no se guardó. */
   protected readonly prueba = signal<Pick<Libro, 'colorLomo' | 'colorHojas'>>({});
   protected readonly libro3d = viewChild(Libro3d);
+  protected readonly formatos = ['pdf', 'epub'] as const;
+  protected readonly activo = formatoActivo;
   protected readonly notas = [1, 2, 3, 4, 5];
   protected readonly libro = computed(() =>
     this.biblioteca.libros().find((l) => l.id === this.id()),

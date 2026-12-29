@@ -2,8 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { BaseLocal } from './base-local';
 import { colorDeTapa } from './color';
 import { detectarFormato, leerFicha } from './formatos';
-import { Libro } from './libro';
+import { Formato, Libro, cambioDeFormato, claveDe, formatoActivo } from './libro';
 import { tituloDeArchivo } from './tapa-automatica';
+import { unificar } from './unificar';
 
 /** Subirlo hace que se vuelvan a leer la tapa y el título de los libros guardados. */
 const REVISION = 1;
@@ -28,10 +29,17 @@ export class Biblioteca {
 
   /** Lee la base una sola vez, aunque la pidan varias pantallas. */
   cargar(): Promise<void> {
-    return (this.carga ??= this.base.listar().then((l) => {
-      this.lista.set(l);
-      void this.ponerAlDia(l);
-    }));
+    return (this.carga ??= this.leerBase());
+  }
+
+  private async leerBase(): Promise<void> {
+    let libros = await this.base.listar();
+    for (const { libro, sobra } of unificar(libros)) {
+      await this.base.unir(libro, sobra);
+      libros = libros.filter((l) => l.id !== sobra).map((l) => (l.id === libro.id ? libro : l));
+    }
+    this.lista.set(libros);
+    void this.ponerAlDia(libros);
   }
 
   /** Aplica a los libros ya guardados las mejoras en la lectura de tapa y título. */
@@ -82,7 +90,7 @@ export class Biblioteca {
           continue;
         }
         const id = await huella(datos);
-        if (this.lista().some((l) => l.id === id)) {
+        if (this.lista().some((l) => l.id === id || l.epub === id)) {
           res.avisos.push(`"${archivo.name}" ya está en tu biblioteca.`);
           continue;
         }
@@ -110,11 +118,14 @@ export class Biblioteca {
     return res;
   }
 
-  async abrir(id: string): Promise<{ libro: Libro; datos: ArrayBuffer } | null> {
+  async abrir(id: string): Promise<{ libro: Libro; datos: ArrayBuffer; formato: Formato } | null> {
     await this.cargar();
-    const datos = await this.base.archivo(id);
+    const guardado = this.lista().find((l) => l.id === id);
+    if (!guardado) return null;
+    const formato = formatoActivo(guardado);
+    const datos = await this.base.archivo(claveDe(guardado, formato) ?? id);
     const libro = datos && (await this.actualizar(id, { abierto: Date.now() }));
-    return libro ? { libro, datos } : null;
+    return libro ? { libro, datos, formato } : null;
   }
 
   async actualizar(id: string, cambios: Partial<Libro>): Promise<Libro | undefined> {
@@ -142,43 +153,39 @@ export class Biblioteca {
     });
   }
 
-  /** Guarda el EPUB con el mismo aspecto que su PDF. Reemplaza la conversión anterior, si había. */
-  async agregarConversion(pdf: Libro, epub: Blob): Promise<Libro> {
+  /** Suma el EPUB al mismo libro y sigue la lectura ahí, desde el mismo punto. */
+  async agregarEpub(pdf: Libro, epub: Blob): Promise<void> {
     const datos = await epub.arrayBuffer();
-    const { titulo, autor, tapa, tapaOriginal, tapaEditada, contratapa } = pdf;
-    const { lomo, colorLomo, colorHojas, color, estante } = pdf;
-    const libro: Libro = {
-      ...{ titulo, autor, tapa, tapaOriginal, tapaEditada, contratapa },
-      ...{ lomo, colorLomo, colorHojas, color, estante },
-      id: await huella(datos),
-      formato: 'epub',
-      agregado: Date.now(),
-      avance: 0,
-      convertidoDe: pdf.id,
-      revision: REVISION,
-    };
-    await this.base.guardar(libro, datos);
-    const anteriores = this.lista().filter((l) => l.convertidoDe === pdf.id);
-    this.lista.update((l) => [...l, libro]);
-    for (const l of anteriores) await this.quitar(l.id);
-    return libro;
+    const clave = await huella(datos);
+    await this.base.guardarEpub(pdf.id, clave, datos);
+    // el archivo es otro: las posiciones guardadas de una conversión anterior ya no sirven
+    const actual = this.lista().find((l) => l.id === pdf.id) ?? pdf;
+    const cambios =
+      formatoActivo(actual) === 'epub'
+        ? { posicion: undefined, lugar: undefined }
+        : cambioDeFormato(actual, 'epub');
+    await this.actualizar(pdf.id, { ...cambios, marcas: undefined });
   }
 
-  async archivo(id: string): Promise<ArrayBuffer> {
-    const datos = await this.base.archivo(id);
-    if (!datos) throw new Error('El libro no está en la biblioteca');
+  async elegirFormato(l: Libro, formato: Formato): Promise<void> {
+    await this.actualizar(l.id, cambioDeFormato(l, formato));
+  }
+
+  async archivo(l: Libro, formato: Formato): Promise<ArrayBuffer> {
+    const clave = claveDe(l, formato);
+    const datos = clave && (await this.base.archivo(clave));
+    if (!datos) throw new Error('El archivo no está en la biblioteca');
     return datos;
   }
 
   /** Baja el archivo del libro con un nombre legible. */
-  async descargar(l: Libro): Promise<void> {
-    const datos = await this.base.archivo(l.id);
-    if (!datos) return;
-    const tipo = l.formato === 'pdf' ? 'application/pdf' : 'application/epub+zip';
+  async descargar(l: Libro, formato: Formato): Promise<void> {
+    const datos = await this.archivo(l, formato);
+    const tipo = formato === 'pdf' ? 'application/pdf' : 'application/epub+zip';
     const url = URL.createObjectURL(new Blob([datos], { type: tipo }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${l.titulo.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'libro'}.${l.formato}`;
+    a.download = `${l.titulo.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'libro'}.${formato}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }

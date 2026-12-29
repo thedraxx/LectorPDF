@@ -21,6 +21,7 @@ import { animar, fin } from '../comun/movimiento';
 import { abrirPdf, leerIndicePdf, resolverDestino } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
 import { Nota, Trozo, esMarca, marcaInicial, notaEnPagina } from './notas';
+import { desdeElCentro, fragmentosDe, soloLetras } from './ubicar';
 import { Vista } from './vista';
 
 interface Dibujo {
@@ -125,12 +126,13 @@ export class VistaPdf implements Vista {
     this.avisar(doc);
   }
 
-  private avisar(doc: PDFDocumentProxy): void {
+  private avisar(doc: PDFDocumentProxy, fragmentos?: string[]): void {
     const n = this.pagina();
     this.movido.emit({
       posicion: String(n),
       avance: doc.numPages > 1 ? (n - 1) / (doc.numPages - 1) : 1,
       lugar: `Página ${n} de ${doc.numPages}`,
+      fragmentos,
     });
   }
 
@@ -140,7 +142,10 @@ export class VistaPdf implements Vista {
       if (this.destruida) return void tarea.destroy();
       this.pdfjs = pdfjs;
       this.tarea = tarea;
-      const n = Number(this.libro().posicion);
+      const { posicion, avance } = this.libro();
+      // sin posición pero con avance: se venía leyendo en el otro formato
+      const n = posicion ? Number(posicion) : await this.ubicar(doc, avance);
+      if (this.destruida) return;
       if (n >= 1 && n <= doc.numPages) this.pagina.set(n);
       this.doc.set(doc);
       this.saltable.set(doc.numPages > 1);
@@ -150,6 +155,20 @@ export class VistaPdf implements Vista {
     } catch {
       if (!this.destruida) this.fallo.emit();
     }
+  }
+
+  private async ubicar(doc: PDFDocumentProxy, avance: number): Promise<number> {
+    const estimada = 1 + Math.round(avance * (doc.numPages - 1));
+    const fragmentos = this.libro().fragmentos;
+    if (!avance || !fragmentos) return estimada;
+    for (const n of desdeElCentro(estimada, doc.numPages)) {
+      if (this.destruida) break;
+      const letras = soloLetras(
+        (await leerTrozos(await doc.getPage(n))).map((t) => t.texto).join(' '),
+      );
+      if (fragmentos.some((f) => letras.includes(f))) return n;
+    }
+    return estimada;
   }
 
   private preparar(doc: PDFDocumentProxy, n: number, ancho: number, zoom: number): Promise<Dibujo> {
@@ -239,6 +258,9 @@ export class VistaPdf implements Vista {
   ): Promise<void> {
     const [anotaciones, trozos] = await Promise.all([pagina.getAnnotations(), leerTrozos(pagina)]);
     if (turno !== this.turno) return;
+    // el texto llega después que la página: recién ahora se puede recordar qué se está leyendo
+    const fragmentos = fragmentosDe(trozos.map((t) => t.texto).join(' '));
+    if (fragmentos) this.avisar(doc, fragmentos);
     const capa = this.enlaces().nativeElement;
     for (const a of anotaciones) {
       if (a.subtype !== 'Link' || !(a.url || a.dest)) continue;

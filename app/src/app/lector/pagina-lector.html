@@ -35,7 +35,7 @@
   </header>
 
   <div class="cuerpo">
-    @if (a.libro.formato === 'pdf') {
+    @if (a.formato === 'pdf') {
       <app-vista-pdf
         [libro]="a.libro"
         [datos]="a.datos"
@@ -112,7 +112,7 @@
       animate.enter="brota"
       animate.leave="se-cierra"
     >
-      @if (a.libro.formato === 'epub') {
+      @if (a.formato === 'epub') {
         <div class="pasos">
           <button
             type="button"

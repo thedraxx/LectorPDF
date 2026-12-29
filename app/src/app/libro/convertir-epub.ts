@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import type { Informe } from '../conversor/tipos';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro } from '../datos/libro';
@@ -12,7 +11,6 @@ const VEREDICTOS = {
 
 @Component({
   selector: 'app-convertir-epub',
-  imports: [RouterLink],
   template: `
     @if (progreso() !== null) {
       <label>
@@ -21,17 +19,15 @@ const VEREDICTOS = {
       </label>
     } @else {
       <div class="acciones">
-        @if (epub(); as e) {
-          <a class="boton" [routerLink]="['/libro', e.id]">Ver el EPUB</a>
-          <button type="button" (click)="biblioteca.descargar(e)">Descargar EPUB</button>
+        @if (libro().epub) {
+          <button type="button" (click)="biblioteca.descargar(libro(), 'epub')">
+            Descargar EPUB
+          </button>
           <button type="button" (click)="convertir()">Volver a convertir</button>
         } @else {
           <button type="button" (click)="convertir()">Convertir a EPUB</button>
         }
       </div>
-      @if (epub() && !informe()) {
-        <p class="suave">Volver a convertir reemplaza el EPUB y borra su avance.</p>
-      }
     }
     <div role="status">
       @if (error()) {
@@ -119,9 +115,6 @@ export class ConvertirEpub {
   protected readonly informe = signal<Informe | null>(null);
   protected readonly error = signal('');
   protected readonly porcentaje = computed(() => Math.floor((this.progreso() ?? 0) * 100));
-  protected readonly epub = computed(() =>
-    this.biblioteca.libros().find((l) => l.convertidoDe === this.libro().id),
-  );
   protected readonly resumen = computed(() => {
     const i = this.informe();
     if (!i) return '';
@@ -143,9 +136,9 @@ export class ConvertirEpub {
     try {
       const { NecesitaOcr, convertirPdf } = await import('../conversor/convertir');
       try {
-        const datos = await this.biblioteca.archivo(pdf.id);
+        const datos = await this.biblioteca.archivo(pdf, 'pdf');
         const { epub, informe } = await convertirPdf(datos, pdf, (p) => this.progreso.set(p));
-        await this.biblioteca.agregarConversion(pdf, epub);
+        await this.biblioteca.agregarEpub(pdf, epub);
         this.informe.set(informe);
       } catch (e) {
         this.error.set(

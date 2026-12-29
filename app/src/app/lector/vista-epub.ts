@@ -17,6 +17,7 @@ import { abrirEpub } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
 import { Nota, esMarca, limpiarNota } from './notas';
+import { buscarEnDocumento, fragmentosDe } from './ubicar';
 import { Vista } from './vista';
 
 const TEMAS = {
@@ -231,25 +232,73 @@ export class VistaEpub implements Vista {
       this.escucharDeslizar(vista);
       vista.hooks.content.register((c: Contents) => this.activarEnlaces(c));
 
-      const { posicion, marcas, id } = this.libro();
+      const { posicion, avance, marcas } = this.libro();
       if (marcas) {
         epub.locations.load(marcas);
         this.saltable.set(true);
       }
-      await vista.display(posicion).catch(() => vista.display());
+      // sin posición pero con avance: se venía leyendo en el otro formato, y hay que ubicar el punto
+      const ubicar = !posicion && avance > 0;
+      if (ubicar && !marcas) await this.calcularMarcas(epub);
+      if (this.destruida) return;
+      const inicio = ubicar ? await this.ubicar(epub, avance) : posicion;
+      if (this.destruida) return;
+      await vista.display(inicio).catch(() => vista.display());
       if (this.destruida) return;
       this.vista.set(vista);
 
-      if (!marcas) {
-        await epub.locations.generate(1200);
-        if (this.destruida) return;
-        this.saltable.set(epub.locations.length() > 0);
-        void this.biblioteca.actualizar(id, { marcas: epub.locations.save() });
-        this.avisar();
+      if (!this.saltable()) {
+        await this.calcularMarcas(epub);
+        if (!this.destruida) this.avisar();
       }
     } catch {
       if (!this.destruida) this.fallo.emit();
     }
+  }
+
+  /** Busca en el EPUB lo que se estaba leyendo en el PDF. Si no aparece, usa el porcentaje. */
+  private async ubicar(epub: Book, avance: number): Promise<string | undefined> {
+    const { spineItems } = epub.spine as unknown as { spineItems: { index: number }[] };
+    for (const f of this.libro().fragmentos ?? []) {
+      const hallados: string[] = [];
+      for (const { index } of spineItems) {
+        const seccion = epub.spine.get(index);
+        const raiz = (await seccion.load(epub.load.bind(epub))) as unknown as Element;
+        for (const { nodo, inicio } of buscarEnDocumento(raiz, f)) {
+          const rango = raiz.ownerDocument.createRange();
+          rango.setStart(nodo, inicio);
+          rango.collapse(true);
+          hallados.push(seccion.cfiFromRange(rango));
+        }
+        if (this.destruida) return undefined;
+      }
+      // una frase puede repetirse, como una cita en la contratapa: vale la más cercana
+      const lejos = (cfi: string) => Math.abs(epub.locations.percentageFromCfi(cfi) - avance);
+      if (hallados.length) return hallados.sort((a, b) => lejos(a) - lejos(b))[0];
+    }
+    return this.saltable() ? epub.locations.cfiFromPercentage(avance) : undefined;
+  }
+
+  /** Texto que está a la vista, desde el comienzo de la página. */
+  private aLaVista(cfi: string): string[] | undefined {
+    try {
+      const rango = this.vista()?.getRange(cfi);
+      const cuerpo = rango?.startContainer.ownerDocument?.body;
+      if (!rango || !cuerpo) return undefined;
+      const hasta = rango.cloneRange();
+      hasta.setEnd(cuerpo, cuerpo.childNodes.length);
+      return fragmentosDe(hasta.toString());
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Divide el libro en tramos parejos para poder hablar de porcentajes. Tarda, así que se guarda. */
+  private async calcularMarcas(epub: Book): Promise<void> {
+    await epub.locations.generate(1200);
+    if (this.destruida) return;
+    this.saltable.set(epub.locations.length() > 0);
+    void this.biblioteca.actualizar(this.libro().id, { marcas: epub.locations.save() });
   }
 
   private avisar(): void {
@@ -262,6 +311,7 @@ export class VistaEpub implements Vista {
       posicion: start.cfi,
       avance: atEnd ? 1 : Math.min(0.99, avance || 0),
       lugar: this.capitulo(start.index),
+      fragmentos: this.aLaVista(start.cfi),
     });
   }
 

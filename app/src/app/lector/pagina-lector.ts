@@ -5,7 +5,7 @@ import { Icono } from '../comun/icono';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
-import { Libro, Lugar } from '../datos/libro';
+import { Formato, Libro, Lugar } from '../datos/libro';
 import { LETRA, Preferencias } from '../datos/preferencias';
 import { Nota } from './notas';
 import { Vista } from './vista';
@@ -28,7 +28,11 @@ export class PaginaLector {
   private ultimoPaso = 0;
   protected readonly preferencias = inject(Preferencias);
   protected readonly letra = LETRA;
-  protected readonly abierto = signal<{ libro: Libro; datos: ArrayBuffer } | null>(null);
+  protected readonly abierto = signal<{
+    libro: Libro;
+    datos: ArrayBuffer;
+    formato: Formato;
+  } | null>(null);
   protected readonly error = signal('');
   protected readonly lugar = signal<Lugar | null>(null);
   protected readonly zoom = signal(1);
