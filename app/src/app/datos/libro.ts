@@ -1,12 +1,15 @@
 export type Formato = 'pdf' | 'epub';
 
 export interface Libro {
-  /** SHA-256 del archivo: el mismo libro nunca entra dos veces. */
+  /** SHA-256 del archivo, para que no entre dos veces. En los de papel es al azar. */
   id: string;
   titulo: string;
   autor: string;
-  /** Formato del archivo que se agregó. */
-  formato: Formato;
+  /** Formato del archivo que se agregó, o `papel` si el libro no está en la app. */
+  formato: Formato | 'papel';
+  /** Cantidad de páginas de un libro en papel. */
+  paginas?: number;
+  prestado?: { a: string; desde: number };
   /** Si el PDF se convirtió, la clave del archivo EPUB. */
   epub?: string;
   /** Formato en el que se está leyendo. Sin él es `formato`. `posicion` se refiere a este. */
@@ -23,7 +26,7 @@ export interface Libro {
   colorHojas?: string;
   agregado: number;
   abierto?: number;
-  /** Número de página (PDF) o CFI (EPUB). */
+  /** Número de página (PDF y papel) o CFI (EPUB). */
   posicion?: string;
   /** Avance de 0 a 1. */
   avance: number;
@@ -46,7 +49,7 @@ export interface Libro {
   convertidoDe?: string;
 }
 
-export const formatoActivo = (l: Libro): Formato => l.leyendoEn ?? l.formato;
+export const formatoActivo = (l: Libro): Formato | 'papel' => l.leyendoEn ?? l.formato;
 
 /** Clave del archivo de un libro en el formato pedido. */
 export const claveDe = (l: Libro, f: Formato): string | undefined =>

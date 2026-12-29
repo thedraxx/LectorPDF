@@ -30,7 +30,9 @@ export class PaginaBiblioteca {
   protected readonly busqueda = signal('');
   protected readonly cargando = signal(true);
   protected readonly soltando = signal(false);
-  protected readonly actual = computed(() => this.libros().find((l) => estadoDe(l) === 'leyendo'));
+  protected readonly actual = computed(() =>
+    this.libros().find((l) => estadoDe(l) === 'leyendo' && !l.prestado),
+  );
   protected readonly encontrados = computed(() => buscar(this.libros(), this.busqueda()));
   protected readonly estantes = computed(() => armarEstantes(this.encontrados()));
 

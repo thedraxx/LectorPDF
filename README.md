@@ -9,7 +9,8 @@ El proyecto recién empieza. Hoy funciona el lector web, que también convierte 
 - [x] Conversor de PDF con texto a EPUB (`conversor/`, Python)
 - [x] Lector de PDF y EPUB con biblioteca local (`app/`, Angular)
 - [x] Convertir a EPUB desde el lector
-- [ ] Metas, estadísticas e importación de Goodreads
+- [x] Metas, estadísticas y libros en papel
+- [ ] Código de barras e importación de Goodreads
 - [ ] OCR para libros escaneados
 - [ ] Android y iOS
 

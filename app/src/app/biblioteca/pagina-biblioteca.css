@@ -137,3 +137,6 @@
 .estante ul {
   border-radius: 14px 14px 0 0;
 }
+.actual > a {
+  text-decoration: none;
+}

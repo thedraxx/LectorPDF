@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { tintaSobre } from '../datos/color';
 import { Libro } from '../datos/libro';
 import { urlDeBlob } from './url-de-blob';
 
@@ -9,7 +10,9 @@ import { urlDeBlob } from './url-de-blob';
     @if (url(); as u) {
       <img [src]="u" alt="" />
     } @else {
-      <span class="lisa">{{ libro().titulo }}</span>
+      <span class="lisa" [style.background]="libro().color" [style.color]="tinta()">
+        {{ libro().titulo }}<small>{{ libro().autor }}</small>
+      </span>
     }
     @if (libro().avance > 0) {
       <span class="cinta" [style.height.%]="largo()"></span>
@@ -32,6 +35,9 @@ import { urlDeBlob } from './url-de-blob';
         2px 2px 0 var(--estante);
     }
     .lisa {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       aspect-ratio: 2 / 3;
       padding: 1rem;
       overflow: hidden;
@@ -39,6 +45,10 @@ import { urlDeBlob } from './url-de-blob';
       color: var(--sobre-accion);
       font: 600 1.05rem/1.25 var(--titulos);
       overflow-wrap: anywhere;
+    }
+    small {
+      font-size: 0.75em;
+      font-weight: 400;
     }
     .cinta {
       position: absolute;
@@ -52,6 +62,10 @@ import { urlDeBlob } from './url-de-blob';
 })
 export class TapaLibro {
   readonly libro = input.required<Libro>();
+  protected readonly tinta = computed(() => {
+    const color = this.libro().color;
+    return color ? tintaSobre(color) : null;
+  });
   protected readonly url = urlDeBlob(computed(() => this.libro().tapa));
   protected readonly largo = computed(() => 12 + 88 * this.libro().avance);
 }

@@ -3,6 +3,7 @@ import { BaseLocal } from './base-local';
 import { colorDeTapa } from './color';
 import { detectarFormato, leerFicha } from './formatos';
 import { Formato, Libro, cambioDeFormato, claveDe, formatoActivo } from './libro';
+import { DatosPapel, crearPapel } from './papel';
 import { tituloDeArchivo } from './tapa-automatica';
 import { unificar } from './unificar';
 
@@ -118,11 +119,21 @@ export class Biblioteca {
     return res;
   }
 
+  async agregarPapel(d: DatosPapel): Promise<Libro> {
+    await this.cargar();
+    const libro = { ...crearPapel(d), revision: REVISION };
+    await this.base.guardarFicha(libro);
+    this.lista.update((l) => [...l, libro]);
+    void navigator.storage?.persist?.().catch(() => false);
+    return libro;
+  }
+
   async abrir(id: string): Promise<{ libro: Libro; datos: ArrayBuffer; formato: Formato } | null> {
     await this.cargar();
     const guardado = this.lista().find((l) => l.id === id);
     if (!guardado) return null;
     const formato = formatoActivo(guardado);
+    if (formato === 'papel') return null;
     const datos = await this.base.archivo(claveDe(guardado, formato) ?? id);
     const libro = datos && (await this.actualizar(id, { abierto: Date.now() }));
     return libro ? { libro, datos, formato } : null;

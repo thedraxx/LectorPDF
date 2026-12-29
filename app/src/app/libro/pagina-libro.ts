@@ -4,10 +4,12 @@ import { Barra } from '../comun/barra';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe, formatoActivo } from '../datos/libro';
+import { cambiarPaginas, leerPaginas } from '../datos/papel';
 import { ConvertirEpub } from './convertir-epub';
 import { EditorTapa } from './editor-tapa';
 import { LOMO, TAPA } from './encuadre';
 import { HOJAS, Libro3d } from './libro-3d';
+import { SeguirPapel } from './seguir-papel';
 
 const TITULOS = {
   tapa: 'Ajustar la portada',
@@ -18,7 +20,7 @@ type ConFoto = keyof typeof TITULOS;
 
 @Component({
   selector: 'app-pagina-libro',
-  imports: [RouterLink, Barra, Libro3d, EditorTapa, ConvertirEpub],
+  imports: [RouterLink, Barra, Libro3d, EditorTapa, ConvertirEpub, SeguirPapel],
   templateUrl: './pagina-libro.html',
   styleUrl: './pagina-libro.css',
 })
@@ -28,6 +30,7 @@ export class PaginaLibro {
   private readonly router = inject(Router);
   protected readonly cargando = signal(true);
   protected readonly editandoDatos = signal(false);
+  protected readonly paginas = signal('');
   protected readonly quitando = signal(false);
   protected readonly editando = signal<{ cara: ConFoto; archivo: File } | null>(null);
   protected readonly titulos = TITULOS;
@@ -87,9 +90,10 @@ export class PaginaLibro {
     const e = estadoDe(l);
     if (e === 'leido')
       return `Lo terminaste el ${new Date(l.terminado!).toLocaleDateString('es-AR')}`;
-    return e === 'pendiente'
-      ? 'Sin empezar'
-      : `Vas por el ${Math.floor(l.avance * 100)}%${l.lugar ? ', ' + l.lugar : ''}`;
+    if (e === 'pendiente') return 'Sin empezar';
+    const porcentaje =
+      l.formato !== 'papel' || l.paginas ? `Vas por el ${Math.floor(l.avance * 100)}%` : '';
+    return [porcentaje, l.lugar].filter(Boolean).join(', ') || 'Leyendo';
   }
 
   protected accion(l: Libro): string {
@@ -98,9 +102,23 @@ export class PaginaLibro {
     ];
   }
 
+  protected editarDatos(l: Libro): void {
+    this.paginas.set(String(l.paginas ?? ''));
+    this.editandoDatos.set(true);
+  }
+
   protected guardarDatos(l: Libro, titulo: string, autor: string): void {
-    this.cambiar({ titulo: titulo.trim() || l.titulo, autor: autor.trim() });
+    this.cambiar({
+      titulo: titulo.trim() || l.titulo,
+      autor: autor.trim(),
+      ...(l.formato === 'papel' && cambiarPaginas(l, leerPaginas(this.paginas()))),
+    });
     this.editandoDatos.set(false);
+  }
+
+  protected tipo(l: Libro): string {
+    if (l.epub) return 'PDF y EPUB';
+    return { pdf: 'PDF', epub: 'EPUB', papel: 'En papel' }[l.formato];
   }
 
   protected cambiar(cambios: Partial<Libro>): void {

@@ -6,7 +6,9 @@ import { urlDeBlob } from './url-de-blob';
 /** Medidas estables a partir de la huella, para que el estante no sea uniforme. */
 export function medidas(l: Libro): { alto: number; grosor: number } {
   const n = parseInt(l.id.slice(0, 6), 16) || 0;
-  return { alto: 158 + (n % 5) * 8, grosor: 38 + (n % 4) * 5 };
+  // en los de papel el grosor sale de las páginas
+  const grosor = l.paginas ? Math.min(62, Math.max(30, 24 + l.paginas / 20)) : 38 + (n % 4) * 5;
+  return { alto: 158 + (n % 5) * 8, grosor };
 }
 
 @Component({

@@ -61,6 +61,11 @@ export class BaseLocal {
     return new Map(dias.map((d, i) => [d, segundos[i]]));
   }
 
+  /** Un libro en papel no tiene archivo: se guarda solo la ficha. */
+  async guardarFicha(libro: Libro): Promise<void> {
+    await (await this.db).put('libros', libro, libro.id);
+  }
+
   async archivo(id: string): Promise<ArrayBuffer | undefined> {
     return (await this.db).get('archivos', id);
   }

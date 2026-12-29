@@ -41,15 +41,21 @@
           @if (l.autor) {
             <p class="suave">{{ l.autor }}</p>
           }
-          <a class="boton" [routerLink]="['/leer', l.id]" (click)="movimiento.viaja.set(l.id)"
-            >Seguir leyendo</a
+          <a
+            class="boton"
+            [routerLink]="[l.formato === 'papel' ? '/libro' : '/leer', l.id]"
+            (click)="movimiento.viaja.set(l.id)"
           >
+            {{ l.formato === 'papel' ? 'Anotar avance' : 'Seguir leyendo' }}
+          </a>
         </div>
-        <p class="numero">{{ porcentaje(l) }}<span>%</span></p>
+        @if (l.formato !== 'papel' || l.paginas) {
+          <p class="numero">{{ porcentaje(l) }}<span>%</span></p>
+        }
       </section>
     }
 
-    @for (e of estantes(); track e.nombre) {
+    @for (e of estantes(); track e.clave) {
       <section class="estante">
         <h2>
           {{ e.nombre }} <span class="suave">{{ e.libros.length }}</span>
@@ -82,7 +88,8 @@
       <h1>Tu estante está vacío</h1>
       <p>
         Arrastrá un PDF o un EPUB hasta acá, o usá el botón “Agregar libros”. Se guardan en este
-        navegador y no se suben a ningún lado.
+        navegador y no se suben a ningún lado. Desde el mismo botón anotás también los que tenés en
+        papel.
       </p>
     </section>
   }

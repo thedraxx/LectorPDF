@@ -1,6 +1,8 @@
 import { Estado, Libro, estadoDe } from '../datos/libro';
 
 export interface Estante {
+  /** Distingue un estante propio llamado "Leídos" del automático. */
+  clave: string;
   nombre: string;
   libros: Libro[];
 }
@@ -15,17 +17,20 @@ const NOMBRES: Record<Estado, string> = {
 export function armarEstantes(libros: Libro[]): Estante[] {
   const propios = new Map<string, Libro[]>();
   const porEstado: Record<Estado, Libro[]> = { leyendo: [], pendiente: [], leido: [] };
+  const prestados: Libro[] = [];
   for (const l of libros) {
-    if (l.estante) propios.set(l.estante, [...(propios.get(l.estante) ?? []), l]);
+    if (l.prestado) prestados.push(l);
+    else if (l.estante) propios.set(l.estante, [...(propios.get(l.estante) ?? []), l]);
     else porEstado[estadoDe(l)].push(l);
   }
   return [
     ...[...propios]
       .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
-      .map(([nombre, l]) => ({ nombre, libros: l })),
+      .map(([nombre, l]) => ({ clave: `propio-${nombre}`, nombre, libros: l })),
     ...(['leyendo', 'pendiente', 'leido'] as const)
-      .map((e) => ({ nombre: NOMBRES[e], libros: porEstado[e] }))
+      .map((e) => ({ clave: e as string, nombre: NOMBRES[e], libros: porEstado[e] }))
       .filter((e) => e.libros.length),
+    ...(prestados.length ? [{ clave: 'prestados', nombre: 'Prestados', libros: prestados }] : []),
   ];
 }
 

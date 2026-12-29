@@ -100,6 +100,19 @@
           <form (submit)="$event.preventDefault(); guardarDatos(l, t.value, a.value)">
             <label>Título <input #t required maxlength="300" [value]="l.titulo" /></label>
             <label>Autor <input #a maxlength="200" [value]="l.autor" /></label>
+            @if (l.formato === 'papel') {
+              <label
+                >Páginas
+                <input
+                  #pag
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  max="99999"
+                  [value]="l.paginas ?? ''"
+                  (input)="paginas.set(pag.value)"
+              /></label>
+            }
             <div class="acciones">
               <button type="submit" class="principal">Guardar</button>
               <button type="button" (click)="editandoDatos.set(false)">Cancelar</button>
@@ -113,11 +126,11 @@
             </p>
           }
         }
-        <p class="suave">
-          {{ l.epub ? 'PDF y EPUB' : l.formato === 'pdf' ? 'PDF' : 'EPUB' }}. {{ estado(l) }}
-        </p>
+        <p class="suave">{{ tipo(l) }}. {{ estado(l) }}</p>
         <div class="acciones">
-          <a class="boton" [routerLink]="['/leer', l.id]">{{ accion(l) }}</a>
+          @if (l.formato !== 'papel') {
+            <a class="boton" [routerLink]="['/leer', l.id]">{{ accion(l) }}</a>
+          }
           <button type="button" (click)="alternarLeido(l)">
             {{ l.terminado ? 'Marcar como no leído' : 'Marcar como leído' }}
           </button>
@@ -136,6 +149,9 @@
               </button>
             }
           </div>
+        }
+        @if (l.formato === 'papel') {
+          <app-seguir-papel [libro]="l" />
         }
         @if (l.formato === 'pdf') {
           <app-convertir-epub [libro]="l" />
@@ -182,12 +198,12 @@
           </div>
         } @else {
           <div class="acciones">
-            <button type="button" class="enlace" (click)="editandoDatos.set(true)">
-              Editar título y autor
-            </button>
-            <button type="button" class="enlace" (click)="biblioteca.descargar(l, l.formato)">
-              Descargar {{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}
-            </button>
+            <button type="button" class="enlace" (click)="editarDatos(l)">Editar datos</button>
+            @if (l.formato !== 'papel') {
+              <button type="button" class="enlace" (click)="biblioteca.descargar(l, l.formato)">
+                Descargar {{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}
+              </button>
+            }
             <button type="button" class="enlace" (click)="quitando.set(true)">Quitar libro</button>
           </div>
         }

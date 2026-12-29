@@ -1,13 +1,15 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Biblioteca } from '../datos/biblioteca';
 import { Preferencias } from '../datos/preferencias';
 import { Icono } from './icono';
+import { NuevoPapel } from './nuevo-papel';
 
 /** Navegación: arriba en pantallas grandes, abajo en el celular. */
 @Component({
   selector: 'app-barra',
-  imports: [RouterLink, RouterLinkActive, Icono],
+  imports: [RouterLink, RouterLinkActive, Icono, NuevoPapel],
+  host: { '(document:keydown.escape)': 'menu.set(false)' },
   template: `
     <nav aria-label="Principal">
       <a
@@ -26,14 +28,24 @@ import { Icono } from './icono';
       >
         <app-icono [nombre]="preferencias.tema() === 'claro' ? 'luna' : 'sol'" />
       </button>
-      <button
-        type="button"
-        class="principal"
-        [disabled]="biblioteca.agregando()"
-        (click)="selector.click()"
-      >
-        {{ biblioteca.agregando() ? 'Agregando…' : 'Agregar libros' }}
-      </button>
+      <div class="agregar">
+        <button
+          type="button"
+          class="principal"
+          [disabled]="biblioteca.agregando()"
+          [attr.aria-expanded]="menu()"
+          (click)="menu.set(!menu())"
+        >
+          {{ biblioteca.agregando() ? 'Agregando…' : 'Agregar libros' }}
+        </button>
+        @if (menu()) {
+          <div class="fuera" (click)="menu.set(false)"></div>
+          <div class="menu" animate.enter="brota" animate.leave="se-cierra">
+            <button type="button" (click)="menu.set(false); selector.click()">PDF o EPUB</button>
+            <button type="button" (click)="menu.set(false); papel.set(true)">Libro en papel</button>
+          </div>
+        }
+      </div>
       <input
         #selector
         type="file"
@@ -43,6 +55,9 @@ import { Icono } from './icono';
         (change)="elegir(selector)"
       />
     </nav>
+    @if (papel()) {
+      <app-nuevo-papel (cerrado)="papel.set(false)" />
+    }
     <div role="status">
       @if (biblioteca.avisos().length) {
         <div class="avisos" animate.enter="entra" animate.leave="sale">
@@ -117,7 +132,53 @@ import { Icono } from './icono';
       list-style: none;
       overflow-wrap: anywhere;
     }
+    .agregar {
+      position: relative;
+    }
+    .fuera {
+      position: fixed;
+      z-index: 5;
+      inset: 0;
+    }
+    .menu {
+      position: absolute;
+      z-index: 6;
+      top: calc(100% + 0.5rem);
+      right: 0;
+      display: grid;
+      width: max-content;
+      min-width: 100%;
+      padding: 0.4rem;
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow:
+        0 12px 50px #0005,
+        0 0 0 1px color-mix(in srgb, var(--tinta) 10%, transparent);
+      transform-origin: 85% 0;
+    }
+    .menu button {
+      border-radius: 13px;
+      background: none;
+      text-align: left;
+    }
+    .brota {
+      animation: brota 0.4s var(--fluido);
+    }
+    .se-cierra {
+      animation: brota 0.2s var(--fluido) reverse forwards;
+    }
+    @keyframes brota {
+      from {
+        opacity: 0;
+        transform: scale(0.5);
+      }
+    }
     @media (max-width: 640px) {
+      .menu {
+        top: auto;
+        bottom: calc(100% + 0.7rem);
+        transform-origin: 85% 100%;
+      }
       nav {
         position: fixed;
         z-index: 5;
@@ -148,6 +209,8 @@ import { Icono } from './icono';
 export class Barra {
   protected readonly biblioteca = inject(Biblioteca);
   protected readonly preferencias = inject(Preferencias);
+  protected readonly menu = signal(false);
+  protected readonly papel = signal(false);
 
   protected elegir(entrada: HTMLInputElement): void {
     const archivos = Array.from(entrada.files ?? []);
