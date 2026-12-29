@@ -7,6 +7,7 @@ import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
 import { Libro, Lugar } from '../datos/libro';
 import { LETRA, Preferencias } from '../datos/preferencias';
+import { Nota } from './notas';
 import { Vista } from './vista';
 import { VistaEpub } from './vista-epub';
 import { VistaPdf } from './vista-pdf';
@@ -32,6 +33,26 @@ export class PaginaLector {
   protected readonly lugar = signal<Lugar | null>(null);
   protected readonly zoom = signal(1);
   protected readonly panel = signal<'indice' | 'ajustes' | null>(null);
+  protected readonly nota = signal<Nota | null>(null);
+  protected readonly regreso = signal<Lugar | null>(null);
+  private hojasDesdeElSalto = 0;
+  private espera?: ReturnType<typeof setTimeout>;
+  /** El globo va del lado donde hay más lugar, sin salirse de la pantalla. */
+  protected readonly lugarNota = computed(() => {
+    const m = this.nota()?.marco;
+    if (!m) return null;
+    const ancho = Math.min(384, innerWidth - 24);
+    const x = Math.min(Math.max((m.left + m.right - ancho) / 2, 12), innerWidth - ancho - 12);
+    const arriba = m.top > innerHeight / 2;
+    return {
+      ancho,
+      x,
+      arriba,
+      y: arriba ? innerHeight - m.top + 8 : m.bottom + 8,
+      alto: (arriba ? m.top : innerHeight - m.bottom) - 24,
+      origen: `${(m.left + m.right) / 2 - x}px ${arriba ? '100%' : '0'}`,
+    };
+  });
   private readonly pdf = viewChild(VistaPdf);
   private readonly epub = viewChild(VistaEpub);
   protected readonly vista = computed<Vista | undefined>(() => this.pdf() ?? this.epub());
@@ -55,6 +76,13 @@ export class PaginaLector {
   }
 
   protected mover(lugar: Lugar): void {
+    // pasar de hoja cierra la nota; volver al punto de partida quita el botón de regreso
+    if (lugar.posicion !== this.lugar()?.posicion) {
+      this.nota.set(null);
+      // después de unas hojas ya se está leyendo ahí: no hace falta ofrecer la vuelta
+      if (++this.hojasDesdeElSalto > 5) this.regreso.set(null);
+    }
+    if (lugar.posicion === this.regreso()?.posicion) this.regreso.set(null);
     this.lugar.set(lugar);
     const ahora = Date.now();
     if (this.ultimoPaso) this.diario.anotar((ahora - this.ultimoPaso) / 1000);
@@ -76,6 +104,34 @@ export class PaginaLector {
     this.vista()?.irAlAvance(entrada.valueAsNumber / 100);
   }
 
+  protected verNota(nota: Nota | null): void {
+    clearTimeout(this.espera);
+    if (this.nota()?.fija && !nota?.fija) return;
+    if (nota) this.nota.set(nota);
+    // da tiempo a llevar el mouse hasta el globo
+    else this.espera = setTimeout(() => this.nota.set(null), 300);
+  }
+
+  protected retenerNota(): void {
+    clearTimeout(this.espera);
+  }
+
+  protected irALaNota(n: Nota): void {
+    this.nota.set(null);
+    this.marcarRegreso();
+    this.vista()?.irA(n.destino);
+  }
+
+  protected marcarRegreso(): void {
+    this.hojasDesdeElSalto = 0;
+    this.regreso.set(this.lugar());
+  }
+
+  protected volver(r: Lugar): void {
+    this.regreso.set(null);
+    this.vista()?.irA(r.posicion);
+  }
+
   protected alternar(panel: 'indice' | 'ajustes'): void {
     this.panel.update((p) => (p === panel ? null : panel));
   }
@@ -91,7 +147,10 @@ export class PaginaLector {
 
   protected teclear(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Escape') return this.panel.set(null);
+    if (e.key === 'Escape') {
+      this.nota.set(null);
+      return this.panel.set(null);
+    }
     // la barra de avance ya usa las flechas
     if ((e.target as Element | null)?.tagName === 'INPUT' || this.panel()) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') this.vista()?.siguiente();

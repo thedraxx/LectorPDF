@@ -20,6 +20,7 @@ import type {
 import { animar, fin } from '../comun/movimiento';
 import { abrirPdf } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
+import { Nota, Trozo, esMarca, marcaInicial, notaEnPagina } from './notas';
 import { Vista } from './vista';
 
 interface Dibujo {
@@ -44,6 +45,7 @@ interface Dibujo {
       <div class="hoja" #hoja>
         <canvas #lienzo></canvas>
         <div class="capa-texto" #texto></div>
+        <div class="capa-enlaces" #enlaces></div>
       </div>
     </div>
   `,
@@ -56,6 +58,8 @@ export class VistaPdf implements Vista {
   readonly zoom = input(1);
   readonly movido = output<Lugar>();
   readonly fallo = output<void>();
+  readonly nota = output<Nota | null>();
+  readonly salto = output<void>();
   readonly indice = signal<EntradaIndice[]>([]);
   readonly saltable = signal(false);
 
@@ -63,6 +67,7 @@ export class VistaPdf implements Vista {
   private readonly hoja = viewChild.required<ElementRef<HTMLElement>>('hoja');
   private readonly lienzo = viewChild.required<ElementRef<HTMLCanvasElement>>('lienzo');
   private readonly texto = viewChild.required<ElementRef<HTMLElement>>('texto');
+  private readonly enlaces = viewChild.required<ElementRef<HTMLElement>>('enlaces');
 
   private pdfjs?: typeof import('pdfjs-dist');
   private tarea?: PDFDocumentLoadingTask;
@@ -206,6 +211,7 @@ export class VistaPdf implements Vista {
       lienzo.getContext('2d')!.drawImage(nuevo, 0, 0);
       if (saliente) this.pasarHoja(saliente, paso, zoom);
 
+      this.enlaces().nativeElement.replaceChildren();
       const contenedor = this.texto().nativeElement;
       contenedor.replaceChildren();
       this.capa = new this.pdfjs!.TextLayer({
@@ -214,6 +220,7 @@ export class VistaPdf implements Vista {
         viewport,
       });
       await this.capa.render();
+      if (turno === this.turno) await this.ponerEnlaces(doc, pagina, viewport, turno);
       if (turno === this.turno && n < doc.numPages) {
         void this.preparar(doc, n + 1, ancho, zoom).catch(() => undefined);
       }
@@ -221,6 +228,75 @@ export class VistaPdf implements Vista {
       // cancelar un dibujo viejo es normal; cualquier otra cosa es un error real
       if (turno === this.turno && !/Cancel|Abort/.test((e as Error)?.name ?? '')) this.fallo.emit();
     }
+  }
+
+  /** Botones transparentes sobre los enlaces que trae el PDF. */
+  private async ponerEnlaces(
+    doc: PDFDocumentProxy,
+    pagina: PDFPageProxy,
+    viewport: PageViewport,
+    turno: number,
+  ): Promise<void> {
+    const [anotaciones, trozos] = await Promise.all([pagina.getAnnotations(), leerTrozos(pagina)]);
+    if (turno !== this.turno) return;
+    const capa = this.enlaces().nativeElement;
+    for (const a of anotaciones) {
+      if (a.subtype !== 'Link' || !(a.url || a.dest)) continue;
+      const [x1, y1, x2, y2] = a.rect as number[];
+      const debajo = trozos
+        .filter((t) => t.x >= x1 - 2 && t.x < x2 && t.y >= y1 - 2 && t.y < y2)
+        .map((t) => t.texto)
+        .join('')
+        .trim();
+      // un enlace angosto es una llamada a nota, aunque el texto de abajo siga de largo
+      const texto = (x2 - x1 < 2.2 * (y2 - y1) && marcaInicial(debajo)) || debajo;
+      const el = document.createElement(a.url ? 'a' : 'button');
+      if (el instanceof HTMLAnchorElement) {
+        // pdf.js solo completa `url` con direcciones seguras
+        Object.assign(el, {
+          href: a.url,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          title: a.url,
+        });
+        el.setAttribute('aria-label', texto || a.url);
+      } else {
+        el.type = 'button';
+        this.activar(el, doc, a.dest, texto);
+      }
+      const [vx1, vy1] = viewport.convertToViewportPoint(x1, y1);
+      const [vx2, vy2] = viewport.convertToViewportPoint(x2, y2);
+      Object.assign(el.style, {
+        left: `${Math.min(vx1, vx2)}px`,
+        top: `${Math.min(vy1, vy2)}px`,
+        width: `${Math.abs(vx2 - vx1)}px`,
+        height: `${Math.abs(vy2 - vy1)}px`,
+      });
+      capa.append(el);
+    }
+  }
+
+  private activar(el: HTMLElement, doc: PDFDocumentProxy, dest: unknown, texto: string): void {
+    let lectura: Promise<{ pagina: number; nota: string } | null> | undefined;
+    const leer = () => (lectura ??= leerDestino(doc, dest, texto).catch(() => null));
+    const mostrar = async (fija: boolean): Promise<void> => {
+      const d = await leer();
+      if (!d || !el.isConnected || (!fija && !el.matches(':hover'))) return;
+      const destino = String(d.pagina);
+      if (d.nota) {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        this.nota.emit({ texto: d.nota, marco: { left, right, top, bottom }, destino, fija });
+      } else if (fija) {
+        this.salto.emit();
+        this.irA(destino);
+      }
+    };
+    el.setAttribute('aria-label', esMarca(texto) ? `Nota ${texto}` : texto || 'Ir al enlace');
+    el.addEventListener('click', () => void mostrar(true));
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') void mostrar(false);
+    });
+    el.addEventListener('pointerleave', () => this.nota.emit(null));
   }
 
   /** Deja la hoja actual flotando en su lugar, para poder dibujar la nueva debajo. */
@@ -275,17 +351,42 @@ export class VistaPdf implements Vista {
   }
 }
 
+async function leerTrozos(pagina: PDFPageProxy): Promise<Trozo[]> {
+  const { items } = await pagina.getTextContent();
+  return items.flatMap((i) =>
+    'str' in i ? [{ texto: i.str, x: i.transform[4], y: i.transform[5], alto: i.height }] : [],
+  );
+}
+
+async function resolver(
+  doc: PDFDocumentProxy,
+  dest: unknown,
+): Promise<{ indice: number; tope: number | null } | null> {
+  const d = typeof dest === 'string' ? await doc.getDestination(dest) : (dest as unknown[] | null);
+  if (d?.[0] == null) return null;
+  type Ref = Parameters<PDFDocumentProxy['getPageIndex']>[0];
+  const indice = typeof d[0] === 'number' ? d[0] : await doc.getPageIndex(d[0] as Ref);
+  const modo = (d[1] as { name?: string } | undefined)?.name;
+  const tope = modo === 'XYZ' ? d[3] : modo === 'FitH' ? d[2] : null;
+  return { indice, tope: typeof tope === 'number' ? tope : null };
+}
+
+async function leerDestino(doc: PDFDocumentProxy, dest: unknown, marca: string) {
+  const d = await resolver(doc, dest);
+  if (!d) return null;
+  const nota = esMarca(marca)
+    ? notaEnPagina(await leerTrozos(await doc.getPage(d.indice + 1)), marca, d.tope)
+    : '';
+  return { pagina: d.indice + 1, nota };
+}
+
 async function leerIndice(doc: PDFDocumentProxy): Promise<EntradaIndice[]> {
   type Nodo = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number];
   const salida: EntradaIndice[] = [];
   const recorrer = async (nodos: Nodo[], nivel: number): Promise<void> => {
     for (const nodo of nodos) {
-      const dest = typeof nodo.dest === 'string' ? await doc.getDestination(nodo.dest) : nodo.dest;
-      if (dest?.[0] != null) {
-        const i =
-          typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]).catch(() => -1);
-        if (i >= 0) salida.push({ titulo: nodo.title, destino: String(i + 1), nivel });
-      }
+      const d = await resolver(doc, nodo.dest).catch(() => null);
+      if (d) salida.push({ titulo: nodo.title, destino: String(d.indice + 1), nivel });
       await recorrer(nodo.items ?? [], nivel + 1);
     }
   };

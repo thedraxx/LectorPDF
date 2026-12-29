@@ -42,6 +42,8 @@
         [zoom]="zoom()"
         (movido)="mover($event)"
         (fallo)="fallar()"
+        (nota)="verNota($event)"
+        (salto)="marcarRegreso()"
       />
     } @else {
       <app-vista-epub
@@ -49,10 +51,43 @@
         [datos]="a.datos"
         (movido)="mover($event)"
         (fallo)="fallar()"
+        (nota)="verNota($event)"
+        (salto)="marcarRegreso()"
         (tecla)="teclear($event)"
       />
     }
   </div>
+
+  @if (nota()?.fija) {
+    <div class="fuera" (click)="nota.set(null)"></div>
+  }
+  @if (nota(); as n) {
+    @if (lugarNota(); as g) {
+      <aside
+        class="nota"
+        role="note"
+        aria-live="polite"
+        animate.enter="brota"
+        animate.leave="se-cierra"
+        [style.left.px]="g.x"
+        [style.width.px]="g.ancho"
+        [style.max-height.px]="g.alto"
+        [style.transform-origin]="g.origen"
+        [style.top.px]="g.arriba ? null : g.y"
+        [style.bottom.px]="g.arriba ? g.y : null"
+        (mouseenter)="retenerNota()"
+        (mouseleave)="verNota(null)"
+      >
+        <p>{{ n.texto }}</p>
+        <button type="button" (click)="irALaNota(n)">Ir a la nota</button>
+      </aside>
+    }
+  }
+  @if (regreso(); as r) {
+    <button type="button" class="regreso" animate.enter="surge" (click)="volver(r)">
+      <app-icono nombre="volver" />Volver a donde estaba
+    </button>
+  }
 
   @if (panel()) {
     <!-- atrapa el clic afuera, incluso sobre el libro, que vive en un iframe -->

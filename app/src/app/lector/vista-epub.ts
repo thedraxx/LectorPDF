@@ -10,12 +10,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { Book, Location, NavItem, Rendition } from 'epubjs';
+import type { Book, Contents, Location, NavItem, Rendition } from 'epubjs';
 import { animar, fin } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { abrirEpub } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
+import { Nota, esMarca, limpiarNota } from './notas';
 import { Vista } from './vista';
 
 const TEMAS = {
@@ -48,6 +49,8 @@ export class VistaEpub implements Vista {
   readonly fallo = output<void>();
   /** Teclas apretadas dentro del libro, que vive en un iframe. */
   readonly tecla = output<KeyboardEvent>();
+  readonly nota = output<Nota | null>();
+  readonly salto = output<void>();
   readonly indice = signal<EntradaIndice[]>([]);
   readonly saltable = signal(false);
 
@@ -226,6 +229,7 @@ export class VistaEpub implements Vista {
       });
       vista.on('keydown', (e: KeyboardEvent) => this.tecla.emit(e));
       this.escucharDeslizar(vista);
+      vista.hooks.content.register((c: Contents) => this.activarEnlaces(c));
 
       const { posicion, marcas, id } = this.libro();
       if (marcas) {
@@ -271,6 +275,60 @@ export class VistaEpub implements Vista {
     return titulo;
   }
 
+  /** Los enlaces a notas abren un globo; los demás navegan, como siempre. */
+  private activarEnlaces(contenido: Contents): void {
+    const indice = (contenido as unknown as { sectionIndex: number }).sectionIndex;
+    const seccion = this.epub?.spine.get(indice);
+    if (!seccion) return;
+    for (const a of contenido.document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      const href = a.getAttribute('href')!;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
+      const marca = a.textContent?.trim() ?? '';
+      if (!href.includes('#') || !esMarca(marca) || esVuelta(a)) {
+        a.addEventListener('click', () => this.salto.emit(), true);
+        continue;
+      }
+      const url = new URL(href, 'http://libro/' + seccion.href);
+      const destino = decodeURI(url.pathname.slice(1)) + url.hash;
+      let lectura: Promise<string> | undefined;
+      const mostrar = async (fija: boolean): Promise<void> => {
+        const texto = await (lectura ??= this.leerNota(destino, marca).catch(() => ''));
+        if (this.destruida || !a.isConnected || (!fija && !a.matches(':hover'))) return;
+        if (texto) {
+          this.nota.emit({ texto, marco: enLaVentana(a), destino, fija });
+        } else if (fija) {
+          this.salto.emit();
+          this.irA(destino);
+        }
+      };
+      // en captura, para adelantarse al clic con el que epub.js cambia de página
+      a.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          void mostrar(true);
+        },
+        true,
+      );
+      a.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') void mostrar(false);
+      });
+      a.addEventListener('pointerleave', () => this.nota.emit(null));
+    }
+  }
+
+  private async leerNota(destino: string, marca: string): Promise<string> {
+    const [ruta, id] = destino.split('#');
+    const epub = this.epub!;
+    const seccion = epub.spine.get(ruta);
+    if (!seccion || !id) return '';
+    const raiz = (await seccion.load(epub.load.bind(epub))) as unknown as Element;
+    const el = raiz.ownerDocument.getElementById(decodeURIComponent(id));
+    const bloque = el?.closest('p, li, aside, dd, blockquote, div') ?? el;
+    return limpiarNota(bloque?.textContent ?? '', marca);
+  }
+
   private escucharDeslizar(vista: Rendition): void {
     let x = 0;
     let y = 0;
@@ -286,6 +344,25 @@ export class VistaEpub implements Vista {
       else this.anterior();
     });
   }
+}
+
+/** Dentro de la nota, el número suele ser el enlace para volver al texto. */
+function esVuelta(a: Element): boolean {
+  const bloque = a.closest('p, li, aside, dd');
+  const marca = a.textContent?.trim() ?? '';
+  return !!bloque?.textContent?.trim().startsWith(marca) && !a.closest('sup');
+}
+
+/** El libro vive en un iframe: suma su posición a la del enlace. */
+function enLaVentana(a: Element): Nota['marco'] {
+  const r = a.getBoundingClientRect();
+  const m = a.ownerDocument.defaultView!.frameElement!.getBoundingClientRect();
+  return {
+    left: r.left + m.left,
+    right: r.right + m.left,
+    top: r.top + m.top,
+    bottom: r.bottom + m.top,
+  };
 }
 
 function aplanar(nodos: NavItem[], nivel = 0): EntradaIndice[] {

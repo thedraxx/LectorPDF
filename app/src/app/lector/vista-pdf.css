@@ -75,3 +75,30 @@ canvas {
   margin: 0;
   pointer-events: none;
 }
+
+/* va encima de la capa de texto, pero solo los enlaces reciben el mouse */
+.capa-enlaces {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+.capa-enlaces ::ng-deep :is(button, a) {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.capa-enlaces ::ng-deep :is(button, a):hover:not(:disabled) {
+  background: rgb(60 140 230 / 0.25);
+}
+/* agranda la zona para tocar sin agrandar el resaltado */
+.capa-enlaces ::ng-deep :is(button, a)::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}

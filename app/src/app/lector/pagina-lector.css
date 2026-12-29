@@ -74,6 +74,7 @@ header h1 {
   inset: 0;
 }
 nav,
+.nota,
 .globo {
   position: absolute;
   z-index: 2;
@@ -288,4 +289,40 @@ input[type='range']::-moz-range-thumb {
   header {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
+}
+
+.nota {
+  top: auto;
+  right: auto;
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+  overflow: auto;
+  padding: 1rem 1.1rem;
+}
+.nota p {
+  font: 1rem/1.5 var(--titulos);
+  overflow-wrap: anywhere;
+}
+.nota button {
+  min-height: 2rem;
+  padding: 0.2rem 0.8rem;
+  font-size: 0.9rem;
+}
+.regreso {
+  position: absolute;
+  z-index: 1;
+  bottom: 5.6rem;
+  left: 50%;
+  display: inline-flex;
+  gap: 0.2rem;
+  align-items: center;
+  max-width: calc(100% - 1.4rem);
+  background: var(--tinta);
+  color: var(--fondo);
+  box-shadow: 0 6px 24px #0005;
+  transform: translateX(-50%);
+}
+.regreso:hover:not(:disabled) {
+  background: var(--tinta-suave);
 }
