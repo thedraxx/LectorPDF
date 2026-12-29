@@ -121,7 +121,8 @@ export class Biblioteca {
 
   async agregarPapel(d: DatosPapel): Promise<Libro> {
     await this.cargar();
-    const libro = { ...crearPapel(d), revision: REVISION };
+    const color = d.tapa && (await colorDeTapa(d.tapa));
+    const libro = { ...crearPapel(d), ...(color && { color }), revision: REVISION };
     await this.base.guardarFicha(libro);
     this.lista.update((l) => [...l, libro]);
     void navigator.storage?.persist?.().catch(() => false);

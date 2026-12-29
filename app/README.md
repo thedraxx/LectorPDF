@@ -28,6 +28,7 @@ Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/public
 - `src/app/biblioteca/`: pantalla con los estantes
 - `src/app/libro/`, `anio/` y `autor/`: ficha con el libro en 3D, resumen del año y libros por autor
 - `src/app/libro/editor-tapa.ts`: recorte de portada y contraportada (800 × 1200) y de lomo (200 × 1200)
+- `src/app/datos/autores.ts`: biografía (Wikipedia), datos (Wikidata) y libros (Open Library) de cada autor. Se guardan 30 días
 - `src/app/comun/`: tapa, lomo, barra de navegación, íconos y animaciones (`movimiento.ts`)
 - `src/app/conversor/`: convierte PDF a EPUB dentro del navegador. `leer-pagina.ts` saca letras e imágenes, `renglones.ts` y `bloques.ts` rearman el texto y `epub.ts` escribe el archivo
 - `src/app/lector/`: pantalla de lectura. `vista-pdf.ts` usa PDF.js y `vista-epub.ts` usa epub.js; las dos cumplen la interfaz `Vista`

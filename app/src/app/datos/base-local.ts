@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { DBSchema, IDBPDatabase, openDB } from 'idb';
+import { Autor } from './autores';
 import { Libro } from './libro';
 
 interface Esquema extends DBSchema {
@@ -7,18 +8,21 @@ interface Esquema extends DBSchema {
   archivos: { key: string; value: ArrayBuffer };
   /** Segundos de lectura por día, con clave AAAA-MM-DD. */
   diario: { key: string; value: number };
+  /** Datos de autores ya consultados, para no pedirlos de nuevo y verlos sin conexión. */
+  autores: { key: string; value: Autor };
 }
 
 /** Guarda fichas y archivos en IndexedDB. Van separados para listar sin cargar los libros. */
 @Injectable({ providedIn: 'root' })
 export class BaseLocal {
-  private readonly db: Promise<IDBPDatabase<Esquema>> = openDB<Esquema>('lector-pdf', 2, {
+  private readonly db: Promise<IDBPDatabase<Esquema>> = openDB<Esquema>('lector-pdf', 3, {
     upgrade(db, desde) {
       if (desde < 1) {
         db.createObjectStore('libros');
         db.createObjectStore('archivos');
       }
       if (desde < 2) db.createObjectStore('diario');
+      if (desde < 3) db.createObjectStore('autores');
     },
     // si otra pestaña trae una versión nueva, esta suelta la base para no trabarla
     blocking(_actual, _nueva, evento) {
@@ -64,6 +68,14 @@ export class BaseLocal {
   /** Un libro en papel no tiene archivo: se guarda solo la ficha. */
   async guardarFicha(libro: Libro): Promise<void> {
     await (await this.db).put('libros', libro, libro.id);
+  }
+
+  async autor(clave: string): Promise<Autor | undefined> {
+    return (await this.db).get('autores', clave);
+  }
+
+  async guardarAutor(clave: string, autor: Autor): Promise<void> {
+    await (await this.db).put('autores', autor, clave);
   }
 
   async archivo(id: string): Promise<ArrayBuffer | undefined> {

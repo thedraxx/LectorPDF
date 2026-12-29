@@ -16,7 +16,7 @@ El proyecto recién empieza. Hoy funciona el lector web, que también convierte 
 
 ## Probar el lector
 
-Abrí https://thedraxx.github.io/LectorPDF/. Tus libros quedan en tu navegador: no se suben a ningún lado.
+Abrí https://thedraxx.github.io/LectorPDF/. Tus libros quedan en tu navegador: no se suben a ningún lado. Solo la página de un autor usa internet: busca su nombre en Wikipedia, Wikidata y Open Library.
 
 Para correrlo en tu computadora, las instrucciones están en [app/README.md](app/README.md).
 

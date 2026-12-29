@@ -1,0 +1,176 @@
+<app-barra />
+<main class="pagina">
+  <header>
+    <div class="nombre">
+      <h1>{{ ficha()?.nombre ?? derecho() }}</h1>
+      @if (dato()) {
+        <p class="suave dato">{{ dato() }}</p>
+      }
+      @if (ficha(); as f) {
+        @if (f.generos.length) {
+          <ul class="generos" aria-label="Géneros">
+            @for (g of f.generos; track g) {
+              <li>{{ g }}</li>
+            }
+          </ul>
+        }
+      }
+    </div>
+    @if (ficha()?.foto; as foto) {
+      <img
+        class="retrato"
+        [src]="foto"
+        [alt]="'Retrato de ' + ficha()!.nombre"
+        (error)="$any($event.target).hidden = true"
+      />
+    }
+    <div class="bio" [attr.aria-busy]="estado() === 'cargando'">
+      @if (ficha(); as f) {
+        @if (f.bio) {
+          <p class="texto" [class.corta]="!abierta()">{{ f.bio }}</p>
+        }
+        <p class="pie">
+          @if (f.bio.length > 320) {
+            <button
+              type="button"
+              [attr.aria-expanded]="abierta()"
+              (click)="abierta.set(!abierta())"
+            >
+              {{ abierta() ? 'Leer menos' : 'Leer más' }}
+            </button>
+          }
+          <span class="suave">
+            Texto de <a [href]="f.enlace" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)
+          </span>
+          @if (f.creditoFoto) {
+            <a class="suave" [href]="f.creditoFoto" target="_blank" rel="noopener"
+              >Crédito de la foto</a
+            >
+          }
+        </p>
+      } @else {
+        @switch (estado()) {
+          @case ('cargando') {
+            <p class="suave" role="status">Buscando datos del autor…</p>
+          }
+          @case ('error') {
+            <p class="suave" role="status">No se pudo consultar Wikipedia. Revisá tu conexión.</p>
+            <button type="button" (click)="reintentar()">Reintentar</button>
+          }
+          @default {
+            <p class="suave">Wikipedia en español no tiene un artículo sobre este autor.</p>
+          }
+        }
+      }
+    </div>
+  </header>
+
+  @if (libros().length) {
+    <dl>
+      <div>
+        <dd>{{ libros().length }}</dd>
+        <dt>{{ libros().length === 1 ? 'libro tuyo' : 'libros tuyos' }}</dt>
+      </div>
+      <div>
+        <dd>{{ leidos() }}</dd>
+        <dt>{{ leidos() === 1 ? 'leído' : 'leídos' }}</dt>
+      </div>
+      @if (promedio(); as p) {
+        <div>
+          <dd>{{ p }}</dd>
+          <dt>tu promedio, de 5</dt>
+        </div>
+      }
+    </dl>
+
+    <section>
+      <h2>En tu biblioteca</h2>
+      <ul class="libros">
+        @for (l of libros(); track l.id) {
+          <li>
+            <a [routerLink]="['/libro', l.id]" (click)="movimiento.viaja.set(l.id)"
+              ><app-tapa-libro
+                [libro]="l"
+                [style.view-transition-name]="movimiento.viaja() === l.id ? 'libro' : null"
+              />{{ l.titulo }}</a
+            >
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (parecidos().length) {
+    <section>
+      <h2>Autores parecidos</h2>
+      <ul class="parecidos" tabindex="0" aria-label="Autores parecidos">
+        @for (p of parecidos(); track p.articulo) {
+          <li>
+            <a [routerLink]="['/autor', p.nombre]" [queryParams]="{ articulo: p.articulo }">
+              <span class="cara" aria-hidden="true"
+                >{{ p.nombre.charAt(0) }}
+                @if (p.foto) {
+                  <img
+                    [src]="p.foto"
+                    alt=""
+                    loading="lazy"
+                    (error)="$any($event.target).hidden = true"
+                  />
+                }</span
+              >{{ p.nombre }}</a
+            >
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (otras().length) {
+    <section>
+      <h2>Más libros suyos</h2>
+      <ul class="libros otros">
+        @for (o of visibles(); track o.obra.clave) {
+          <li>
+            <div class="tapa">
+              <span>{{ o.obra.titulo }}</span>
+              @if (o.obra.tapa; as t) {
+                <img
+                  [src]="tapa(t)"
+                  alt=""
+                  loading="lazy"
+                  (error)="$any($event.target).hidden = true"
+                />
+              }
+            </div>
+            <p class="titulo">{{ o.obra.titulo }}</p>
+            @if (o.mio; as id) {
+              <a class="mio" [routerLink]="['/libro', id]">En tu biblioteca</a>
+            } @else {
+              <button
+                type="button"
+                [disabled]="agregando() === o.obra.clave"
+                [attr.aria-label]="'Quiero leer ' + o.obra.titulo"
+                (click)="quiero(o.obra)"
+              >
+                Quiero leer
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      @if (otras().length > visibles().length) {
+        <button type="button" class="todos" (click)="todas.set(true)">
+          Ver los {{ otras().length }}
+        </button>
+      }
+      @if (aviso()) {
+        <p role="alert">{{ aviso() }}</p>
+      }
+      <p class="suave fuente">
+        Lista y tapas de
+        <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Puede
+        estar incompleta.
+      </p>
+    </section>
+  }
+</main>

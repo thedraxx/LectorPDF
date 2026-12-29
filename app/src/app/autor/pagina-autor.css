@@ -1,0 +1,185 @@
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+}
+.dato {
+  margin-top: 0.9rem;
+  font-size: 1.1rem;
+}
+/* como la foto de la solapa de un libro */
+.retrato {
+  grid-area: 1 / 2 / 3 / 3;
+  width: clamp(200px, 25vw, 320px);
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 4px;
+  background: var(--pared);
+  animation: aparece 0.5s ease;
+}
+.generos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.generos li {
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--estante);
+  border-radius: 999px;
+}
+.bio {
+  grid-area: 2 / 1;
+  max-width: 68ch;
+}
+.texto {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.corta {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  margin-top: 0.8rem;
+}
+.pie .suave,
+.fuente {
+  font-size: 0.9rem;
+}
+.bio > button {
+  margin-top: 0.8rem;
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem clamp(2rem, 7vw, 6rem);
+  margin: 3rem 0 0;
+}
+dd {
+  margin: 0;
+  font: 800 clamp(3.2rem, 9vw, 5.5rem)/0.95 var(--titulos);
+  letter-spacing: -0.04em;
+}
+section {
+  margin-top: 3.2rem;
+}
+.libros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 2rem 1.5rem;
+  align-items: end;
+  margin: 1.3rem 0;
+  padding: 0;
+  list-style: none;
+}
+.otros {
+  align-items: start;
+}
+.libros li {
+  max-width: 170px;
+}
+.libros a:not(.mio),
+.titulo {
+  font: 600 1rem/1.3 var(--titulos);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+app-tapa-libro,
+.tapa {
+  margin-bottom: 0.6rem;
+}
+.tapa {
+  position: relative;
+  display: grid;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--pared);
+}
+.tapa span {
+  padding: 1rem;
+  font: 600 1.05rem/1.25 var(--titulos);
+  overflow-wrap: anywhere;
+}
+.tapa img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.libros button,
+.mio {
+  margin-top: 0.5rem;
+}
+.mio {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  font-weight: 700;
+}
+.parecidos {
+  display: flex;
+  gap: 1.4rem;
+  margin: 1.3rem calc(-1 * clamp(1rem, 4vw, 3rem)) 0;
+  padding: 0.3rem clamp(1rem, 4vw, 3rem) 1rem;
+  overflow-x: auto;
+  list-style: none;
+}
+.parecidos li {
+  flex: none;
+  width: 104px;
+}
+.parecidos a {
+  display: block;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.cara {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 130px;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--pared);
+  font: 800 2.6rem var(--titulos);
+}
+.cara img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+@media (max-width: 640px) {
+  header {
+    grid-template-rows: auto;
+    gap: 1.2rem;
+  }
+  .retrato {
+    grid-area: 1 / 2;
+    width: 32vw;
+  }
+  .bio {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  h1 {
+    font-size: clamp(2rem, 10.5vw, 3.4rem);
+    overflow-wrap: break-word;
+  }
+}

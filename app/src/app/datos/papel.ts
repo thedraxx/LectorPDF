@@ -5,6 +5,7 @@ export interface DatosPapel {
   autor: string;
   paginas?: number;
   estado: Estado;
+  tapa?: Blob;
 }
 
 /** Sin tapa todos los libros se verían iguales: cada uno recibe un color según su huella. */
@@ -33,6 +34,7 @@ export function crearPapel(d: DatosPapel, ahora = Date.now()): Libro {
     titulo: d.titulo.trim(),
     autor: d.autor.trim(),
     paginas: d.paginas,
+    ...(d.tapa && { tapa: d.tapa }),
     color: COLORES[parseInt(id.slice(0, 4), 16) % COLORES.length],
     agregado: ahora,
     avance: 0,
