@@ -3,43 +3,97 @@
   @if (libro(); as l) {
     <div class="ficha">
       <div class="objeto">
-        <app-libro-3d [libro]="l" />
-        <div class="caras">
-          <section>
-            <h2>Portada</h2>
-            <button type="button" (click)="libro3d()?.mostrar('tapa')">Ver</button>
-            <button type="button" (click)="nuevaTapa.click()">Cambiar</button>
-            @if (l.tapaEditada) {
-              <button type="button" (click)="restaurar(l)">Usar la original</button>
-            }
-            <input
-              #nuevaTapa
-              type="file"
-              hidden
-              accept="image/*"
-              aria-label="Imagen de la portada"
-              (change)="elegir('tapa', nuevaTapa)"
-            />
-          </section>
-          <section>
-            <h2>Contraportada</h2>
-            <button type="button" (click)="libro3d()?.mostrar('contratapa')">Ver</button>
-            <button type="button" (click)="nuevaContra.click()">
-              {{ l.contratapa ? 'Cambiar' : 'Agregar' }}
-            </button>
-            @if (l.contratapa) {
-              <button type="button" (click)="cambiar({ contratapa: undefined })">Quitar</button>
-            }
-            <input
-              #nuevaContra
-              type="file"
-              hidden
-              accept="image/*"
-              aria-label="Imagen de la contraportada"
-              (change)="elegir('contratapa', nuevaContra)"
-            />
-          </section>
-        </div>
+        <app-libro-3d [libro]="aLaVista() ?? l" />
+        <details>
+          <summary>Editar aspecto</summary>
+          <div class="caras">
+            <section>
+              <h2>Portada</h2>
+              <button type="button" (click)="libro3d()?.mostrar('tapa')">Ver</button>
+              <button type="button" (click)="nuevaTapa.click()">Cambiar</button>
+              @if (l.tapaEditada) {
+                <button type="button" (click)="restaurar(l)">Usar la original</button>
+              }
+              <input
+                #nuevaTapa
+                type="file"
+                hidden
+                accept="image/*"
+                aria-label="Imagen de la portada"
+                (change)="elegir('tapa', nuevaTapa)"
+              />
+            </section>
+            <section>
+              <h2>Contraportada</h2>
+              <button type="button" (click)="libro3d()?.mostrar('contratapa')">Ver</button>
+              <button type="button" (click)="nuevaContra.click()">
+                {{ l.contratapa ? 'Cambiar' : 'Agregar' }}
+              </button>
+              @if (l.contratapa) {
+                <button type="button" (click)="cambiar({ contratapa: undefined })">Quitar</button>
+              }
+              <input
+                #nuevaContra
+                type="file"
+                hidden
+                accept="image/*"
+                aria-label="Imagen de la contraportada"
+                (change)="elegir('contratapa', nuevaContra)"
+              />
+            </section>
+            <section>
+              <h2>Lomo</h2>
+              <button type="button" (click)="libro3d()?.mostrar('lomo')">Ver</button>
+              <button type="button" (click)="nuevoLomo.click()">
+                {{ l.lomo ? 'Cambiar foto' : 'Usar foto' }}
+              </button>
+              @if (l.lomo) {
+                <button type="button" (click)="cambiar({ lomo: undefined })">Quitar foto</button>
+              } @else {
+                <input
+                  #cLomo
+                  type="color"
+                  aria-label="Color del lomo"
+                  [value]="l.colorLomo ?? l.color ?? '#1f3a5f'"
+                  (click)="libro3d()?.mostrar('lomo')"
+                  (input)="prueba.set({ colorLomo: cLomo.value })"
+                  (change)="pintar({ colorLomo: cLomo.value })"
+                />
+                @if (l.colorLomo) {
+                  <button type="button" (click)="pintar({ colorLomo: undefined })">
+                    Color de la portada
+                  </button>
+                }
+              }
+              <input
+                #nuevoLomo
+                type="file"
+                hidden
+                accept="image/*"
+                aria-label="Imagen del lomo"
+                (change)="elegir('lomo', nuevoLomo)"
+              />
+            </section>
+            <section>
+              <h2>Hojas</h2>
+              <button type="button" (click)="libro3d()?.mostrar('hojas')">Ver</button>
+              <input
+                #cHojas
+                type="color"
+                aria-label="Color de las hojas"
+                [value]="l.colorHojas ?? hojas"
+                (click)="libro3d()?.mostrar('hojas')"
+                (input)="prueba.set({ colorHojas: cHojas.value })"
+                (change)="pintar({ colorHojas: cHojas.value })"
+              />
+              @if (l.colorHojas) {
+                <button type="button" (click)="pintar({ colorHojas: undefined })">
+                  Color original
+                </button>
+              }
+            </section>
+          </div>
+        </details>
       </div>
       <div class="datos">
         <h1>{{ l.titulo }}</h1>
@@ -105,7 +159,8 @@
     @if (editando(); as e) {
       <app-editor-tapa
         [archivo]="e.archivo"
-        [titulo]="e.cara === 'tapa' ? 'Ajustar la portada' : 'Ajustar la contraportada'"
+        [titulo]="titulos[e.cara]"
+        [medida]="medidas[e.cara]"
         (listo)="guardarTapa(l, $event)"
         (cancelado)="editando.set(null)"
       />

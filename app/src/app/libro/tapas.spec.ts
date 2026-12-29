@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { BaseLocal } from '../datos/base-local';
 import { Biblioteca } from '../datos/biblioteca';
-import { recorte } from './encuadre';
+import { LOMO, recorte } from './encuadre';
 
 describe('recorte', () => {
   it('llena la tapa sin deformar una foto apaisada', () => {
@@ -11,6 +11,10 @@ describe('recorte', () => {
       w: 800,
       h: 1200,
     });
+  });
+  it('respeta la proporción del lomo', () => {
+    const r = recorte(3000, 2400, { zoom: 1, x: 0.5, y: 0.5 }, LOMO);
+    expect(r).toEqual({ x: 1300, y: 0, w: 400, h: 2400 });
   });
   it('no se sale de la imagen', () => {
     expect(recorte(1000, 1500, { zoom: 2, x: 9, y: -9 })).toEqual({ x: 500, y: 0, w: 500, h: 750 });

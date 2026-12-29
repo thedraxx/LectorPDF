@@ -11,6 +11,11 @@ export interface Libro {
   tapaOriginal?: Blob;
   tapaEditada?: boolean;
   contratapa?: Blob;
+  /** Foto del lomo. Si está, reemplaza al color y al título. */
+  lomo?: Blob;
+  /** Color del lomo elegido a mano. Sin él se usa `color`. */
+  colorLomo?: string;
+  colorHojas?: string;
   agregado: number;
   abierto?: number;
   /** Número de página (PDF) o CFI (EPUB). */

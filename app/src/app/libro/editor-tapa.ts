@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { TAPA, recorte } from './encuadre';
+import { Medida, TAPA, recorte } from './encuadre';
 
 /** Las fotos de celular son enormes: alcanza con esto para recortar con calidad. */
 const LADO_MAXIMO = 3000;
@@ -31,8 +31,9 @@ const LADO_MAXIMO = 3000;
           tabindex="0"
           role="img"
           aria-label="Recorte. Arrastrá o usá las flechas para moverlo."
-          [width]="tapa.ancho"
-          [height]="tapa.alto"
+          [width]="medida().ancho"
+          [height]="medida().alto"
+          [style.aspect-ratio]="medida().ancho + ' / ' + medida().alto"
           (pointerdown)="agarrar($event)"
           (pointermove)="mover($event)"
           (pointerup)="agarrado = false"
@@ -46,7 +47,7 @@ const LADO_MAXIMO = 3000;
             #z
             type="range"
             min="1"
-            max="4"
+            max="8"
             step="0.01"
             [value]="zoom()"
             (input)="zoom.set(z.valueAsNumber)"
@@ -93,7 +94,6 @@ const LADO_MAXIMO = 3000;
     canvas {
       width: auto;
       height: min(24rem, 52dvh);
-      aspect-ratio: 2 / 3;
       background: var(--pared);
       cursor: grab;
       touch-action: none;
@@ -119,10 +119,10 @@ const LADO_MAXIMO = 3000;
 export class EditorTapa {
   readonly archivo = input.required<Blob>();
   readonly titulo = input.required<string>();
+  readonly medida = input<Medida>(TAPA);
   readonly listo = output<Blob>();
   readonly cancelado = output<void>();
 
-  protected readonly tapa = TAPA;
   protected readonly imagen = signal<HTMLCanvasElement | null>(null);
   protected readonly zoom = signal(1);
   protected readonly error = signal('');
@@ -158,25 +158,41 @@ export class EditorTapa {
   private dibujar(): void {
     const img = this.imagen();
     if (!img) return;
-    const r = recorte(img.width, img.height, { zoom: this.zoom(), ...this.centro() });
+    const r = recorte(
+      img.width,
+      img.height,
+      { zoom: this.zoom(), ...this.centro() },
+      this.medida(),
+    );
+    const { ancho, alto } = this.medida();
     const ctx = this.lienzo().nativeElement.getContext('2d')!;
     // fondo blanco para las imágenes con transparencia, porque se guardan en JPG
     ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, TAPA.ancho, TAPA.alto);
+    ctx.fillRect(0, 0, ancho, alto);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, TAPA.ancho, TAPA.alto);
+    ctx.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, ancho, alto);
   }
 
   /** Mueve la imagen una fracción del alto y ancho visibles. */
   private desplazar(dx: number, dy: number): void {
     const img = this.imagen();
     if (!img) return;
-    const r = recorte(img.width, img.height, { zoom: this.zoom(), ...this.centro() });
-    const n = recorte(img.width, img.height, {
-      zoom: this.zoom(),
-      x: (r.x + r.w / 2 - dx * r.w) / img.width,
-      y: (r.y + r.h / 2 - dy * r.h) / img.height,
-    });
+    const r = recorte(
+      img.width,
+      img.height,
+      { zoom: this.zoom(), ...this.centro() },
+      this.medida(),
+    );
+    const n = recorte(
+      img.width,
+      img.height,
+      {
+        zoom: this.zoom(),
+        x: (r.x + r.w / 2 - dx * r.w) / img.width,
+        y: (r.y + r.h / 2 - dy * r.h) / img.height,
+      },
+      this.medida(),
+    );
     this.centro.set({ x: (n.x + n.w / 2) / img.width, y: (n.y + n.h / 2) / img.height });
   }
 

@@ -4,6 +4,9 @@ import { TapaLibro } from '../comun/tapa-libro';
 import { urlDeBlob } from '../comun/url-de-blob';
 import { Libro } from '../datos/libro';
 
+export type Cara = 'tapa' | 'contratapa' | 'lomo' | 'hojas';
+export const HOJAS = '#e9e7e1';
+
 /** Libro que se gira arrastrando. Es decorativo: los datos están en la ficha. */
 @Component({
   selector: 'app-libro-3d',
@@ -15,7 +18,7 @@ import { Libro } from '../datos/libro';
       [style.transform]="'rotateX(' + x() + 'deg) rotateY(' + y() + 'deg)'"
     >
       <div class="cara tapa"><app-tapa-libro [libro]="libro()" /></div>
-      <div class="cara atras" [style.background]="libro().color ?? '#1f3a5f'">
+      <div class="cara atras" [style.background]="libro().colorLomo ?? libro().color ?? '#1f3a5f'">
         @if (contratapa(); as u) {
           <img [src]="u" alt="" draggable="false" />
         }
@@ -28,6 +31,8 @@ import { Libro } from '../datos/libro';
   `,
   host: {
     'aria-hidden': 'true',
+    '[style.--hojas]': 'libro().colorHojas ?? hojas',
+    '[class.con-lomo]': '!!libro().lomo',
     '(pointerdown)': 'agarrar($event)',
     '(pointermove)': 'girar($event)',
     '(pointerup)': 'agarrado.set(false)',
@@ -46,7 +51,11 @@ import { Libro } from '../datos/libro';
       cursor: grab;
       user-select: none;
     }
+    :host(.con-lomo) {
+      --d: calc(var(--h) / 6);
+    }
     .cuerpo {
+      --corte: color-mix(in srgb, var(--hojas) 86%, #000);
       position: relative;
       width: var(--w);
       height: var(--h);
@@ -110,7 +119,7 @@ import { Libro } from '../datos/libro';
     .hojas,
     .arriba,
     .abajo {
-      background: repeating-linear-gradient(90deg, #e9e7e1 0 2px, #cfccc3 2px 3px);
+      background: repeating-linear-gradient(90deg, var(--hojas) 0 2px, var(--corte) 2px 3px);
     }
     .hojas {
       transform: rotateY(90deg) translateZ(calc(var(--w) / 2 - 3px));
@@ -119,7 +128,7 @@ import { Libro } from '../datos/libro';
     .abajo {
       width: var(--w);
       height: var(--d);
-      background: repeating-linear-gradient(#e9e7e1 0 2px, #cfccc3 2px 3px);
+      background: repeating-linear-gradient(var(--hojas) 0 2px, var(--corte) 2px 3px);
     }
     .arriba {
       transform: rotateX(90deg) translateZ(calc(var(--h) / 2 - 3px));
@@ -131,15 +140,16 @@ import { Libro } from '../datos/libro';
 })
 export class Libro3d {
   readonly libro = input.required<Libro>();
+  protected readonly hojas = HOJAS;
   protected readonly x = signal(-6);
   protected readonly y = signal(30);
   protected readonly agarrado = signal(false);
   protected readonly contratapa = urlDeBlob(computed(() => this.libro().contratapa));
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  mostrar(cara: 'tapa' | 'contratapa'): void {
+  mostrar(cara: Cara): void {
     this.x.set(-6);
-    this.y.set(cara === 'tapa' ? 30 : 210);
+    this.y.set({ tapa: 30, lomo: 65, contratapa: 210, hojas: -60 }[cara]);
   }
 
   protected agarrar(e: PointerEvent): void {

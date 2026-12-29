@@ -4,9 +4,15 @@ import { Barra } from '../comun/barra';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe } from '../datos/libro';
 import { EditorTapa } from './editor-tapa';
-import { Libro3d } from './libro-3d';
+import { LOMO, TAPA } from './encuadre';
+import { HOJAS, Libro3d } from './libro-3d';
 
-type Cara = 'tapa' | 'contratapa';
+const TITULOS = {
+  tapa: 'Ajustar la portada',
+  contratapa: 'Ajustar la contraportada',
+  lomo: 'Ajustar el lomo',
+};
+type ConFoto = keyof typeof TITULOS;
 
 @Component({
   selector: 'app-pagina-libro',
@@ -20,12 +26,21 @@ export class PaginaLibro {
   private readonly router = inject(Router);
   protected readonly cargando = signal(true);
   protected readonly quitando = signal(false);
-  protected readonly editando = signal<{ cara: Cara; archivo: File } | null>(null);
+  protected readonly editando = signal<{ cara: ConFoto; archivo: File } | null>(null);
+  protected readonly titulos = TITULOS;
+  protected readonly medidas = { tapa: TAPA, contratapa: TAPA, lomo: LOMO };
+  protected readonly hojas = HOJAS;
+  /** Color que se está eligiendo: se ve en el libro, pero todavía no se guardó. */
+  protected readonly prueba = signal<Pick<Libro, 'colorLomo' | 'colorHojas'>>({});
   protected readonly libro3d = viewChild(Libro3d);
   protected readonly notas = [1, 2, 3, 4, 5];
   protected readonly libro = computed(() =>
     this.biblioteca.libros().find((l) => l.id === this.id()),
   );
+  protected readonly aLaVista = computed(() => {
+    const l = this.libro();
+    return l && { ...l, ...this.prueba() };
+  });
   protected readonly estantes = computed(() => [
     ...new Set(this.biblioteca.libros().flatMap((l) => l.estante ?? [])),
   ]);
@@ -37,7 +52,7 @@ export class PaginaLibro {
       .finally(() => this.cargando.set(false));
   }
 
-  protected elegir(cara: Cara, entrada: HTMLInputElement): void {
+  protected elegir(cara: ConFoto, entrada: HTMLInputElement): void {
     const archivo = entrada.files?.[0];
     entrada.value = '';
     if (archivo) this.editando.set({ cara, archivo });
@@ -47,8 +62,13 @@ export class PaginaLibro {
     const cara = this.editando()!.cara;
     this.editando.set(null);
     if (cara === 'tapa') await this.biblioteca.cambiarTapa(l, imagen);
-    else await this.biblioteca.actualizar(l.id, { contratapa: imagen });
+    else await this.biblioteca.actualizar(l.id, { [cara]: imagen });
     this.libro3d()?.mostrar(cara);
+  }
+
+  protected async pintar(cambio: Pick<Libro, 'colorLomo' | 'colorHojas'>): Promise<void> {
+    await this.biblioteca.actualizar(this.id(), cambio);
+    this.prueba.set({});
   }
 
   protected restaurar(l: Libro): void {

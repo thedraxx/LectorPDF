@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { tintaSobre } from '../datos/color';
 import { Libro } from '../datos/libro';
+import { urlDeBlob } from './url-de-blob';
 
 /** Medidas estables a partir de la huella, para que el estante no sea uniforme. */
 export function medidas(l: Libro): { alto: number; grosor: number } {
@@ -11,7 +12,11 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
 @Component({
   selector: 'app-lomo-libro',
   template: `
-    <span class="titulo">{{ libro().titulo }}</span>
+    @if (foto(); as u) {
+      <img [src]="u" alt="" draggable="false" />
+    } @else {
+      <span class="titulo">{{ libro().titulo }}</span>
+    }
     @if (!acostado() && libro().avance > 0 && !libro().terminado) {
       <span class="cinta"></span>
     }
@@ -22,6 +27,7 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
     '[style.--alto.px]': 'medida().alto',
     '[style.--grosor.px]': 'medida().grosor',
     '[class.acostado]': 'acostado()',
+    '[class.con-foto]': '!!foto()',
   },
   styles: `
     :host {
@@ -70,12 +76,41 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
       writing-mode: horizontal-tb;
       -webkit-line-clamp: 1;
     }
+    /* las fotos se guardan en proporción 1:6 */
+    :host(.con-foto) {
+      width: calc(var(--alto) / 6);
+      padding: 0;
+    }
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: inherit;
+    }
+    :host(.con-foto) .cinta {
+      right: 5px;
+    }
+    :host(.con-foto.acostado) {
+      width: calc(var(--grosor) * 6);
+      overflow: hidden;
+    }
+    :host(.acostado) img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: var(--grosor);
+      height: calc(var(--grosor) * 6);
+      transform: translate(-50%, -50%) rotate(-90deg);
+    }
   `,
 })
 export class LomoLibro {
   readonly libro = input.required<Libro>();
   readonly acostado = input(false);
-  protected readonly color = computed(() => this.libro().color ?? '#1f3a5f');
+  protected readonly color = computed(
+    () => this.libro().colorLomo ?? this.libro().color ?? '#1f3a5f',
+  );
+  protected readonly foto = urlDeBlob(computed(() => this.libro().lomo));
   protected readonly tinta = computed(() => tintaSobre(this.color()));
   protected readonly medida = computed(() => medidas(this.libro()));
 }

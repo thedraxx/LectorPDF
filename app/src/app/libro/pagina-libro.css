@@ -55,12 +55,19 @@ label {
 .objeto {
   min-width: 0;
 }
-.caras {
-  display: grid;
-  gap: 1rem;
+details {
   width: max-content;
   max-width: 100%;
   margin: auto;
+}
+summary {
+  padding: 0.6rem 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.caras {
+  display: grid;
+  gap: 1rem;
 }
 .caras section {
   display: flex;
@@ -70,4 +77,10 @@ label {
 .caras h2 {
   flex-basis: 100%;
   font-size: 1rem;
+}
+input[type='color'] {
+  width: 3.2rem;
+  height: 2.5rem;
+  padding: 3px;
+  cursor: pointer;
 }
