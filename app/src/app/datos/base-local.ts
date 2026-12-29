@@ -20,6 +20,10 @@ export class BaseLocal {
       }
       if (desde < 2) db.createObjectStore('diario');
     },
+    // si otra pestaña trae una versión nueva, esta suelta la base para no trabarla
+    blocking(_actual, _nueva, evento) {
+      (evento.target as IDBDatabase).close();
+    },
   });
 
   async listar(): Promise<Libro[]> {
