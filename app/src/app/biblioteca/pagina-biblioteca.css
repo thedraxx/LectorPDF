@@ -13,8 +13,28 @@
   justify-content: space-between;
   margin-bottom: 2rem;
 }
-.cabecera input {
-  flex: 0 1 17rem;
+.controles {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+}
+.controles input {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+.vistas {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--boton);
+}
+.vistas button {
+  min-height: 2.15rem;
+  background: none;
+}
+.vistas button[aria-pressed='true'] {
+  background: var(--fondo);
+  font-weight: 700;
 }
 .actual {
   display: grid;
@@ -78,8 +98,14 @@
   translate: 0 -10px;
 }
 .frente {
-  width: 122px;
-  margin-right: 10px;
+  margin-right: 14px;
+}
+/* todas de la misma altura, con el ancho que tenga cada tapa */
+.frente ::ng-deep :is(img, .lisa) {
+  width: auto;
+  max-width: 170px;
+  height: 178px;
+  object-fit: cover;
 }
 .sin {
   padding: 3rem 0;
@@ -94,6 +120,9 @@
   max-width: 55ch;
 }
 @media (max-width: 640px) {
+  .controles {
+    flex-wrap: wrap;
+  }
   .actual {
     grid-template-columns: 96px minmax(0, 1fr);
   }

@@ -27,6 +27,7 @@ export class PaginaLibro {
   protected readonly biblioteca = inject(Biblioteca);
   private readonly router = inject(Router);
   protected readonly cargando = signal(true);
+  protected readonly editandoDatos = signal(false);
   protected readonly quitando = signal(false);
   protected readonly editando = signal<{ cara: ConFoto; archivo: File } | null>(null);
   protected readonly titulos = TITULOS;
@@ -93,6 +94,11 @@ export class PaginaLibro {
     return { leido: 'Volver a abrir', leyendo: 'Seguir leyendo', pendiente: 'Empezar a leer' }[
       estadoDe(l)
     ];
+  }
+
+  protected guardarDatos(l: Libro, titulo: string, autor: string): void {
+    this.cambiar({ titulo: titulo.trim() || l.titulo, autor: autor.trim() });
+    this.editandoDatos.set(false);
   }
 
   protected cambiar(cambios: Partial<Libro>): void {

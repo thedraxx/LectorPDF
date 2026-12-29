@@ -1,4 +1,5 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import { buscarTapa, tituloUtil } from './tapa-automatica';
 import { EntradaIndice, Ficha, Formato } from './libro';
 
 /** Reconoce el formato por el contenido, no por la extensión. */
@@ -49,21 +50,42 @@ async function fichaPdf(datos: ArrayBuffer): Promise<Ficha> {
   try {
     const { info } = (await doc.getMetadata()) as { info: { Title?: string; Author?: string } };
     const pagina = await doc.getPage(1);
-    const escala = 400 / pagina.getViewport({ scale: 1 }).width;
-    const viewport = pagina.getViewport({ scale: escala });
-    const canvas = document.createElement('canvas');
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    await pagina.render({ canvas, viewport }).promise;
-    const tapa = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85));
+    const lienzo = await dibujarTapa(pagina);
+    const tapa = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.85));
     return {
-      titulo: info.Title?.trim() ?? '',
+      titulo: tituloUtil(info.Title ?? ''),
       autor: info.Author?.trim() ?? '',
       tapa: tapa ?? undefined,
     };
   } finally {
     await tarea.destroy();
   }
+}
+
+async function dibujarTapa(pagina: PDFPageProxy): Promise<HTMLCanvasElement> {
+  const base = pagina.getViewport({ scale: 1 }).width;
+  const dibujar = async (ancho: number) => {
+    const viewport = pagina.getViewport({ scale: ancho / base });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await pagina.render({ canvas, viewport }).promise;
+    return canvas;
+  };
+  // la búsqueda se hace en chico; después se dibuja con la definición que pida el recorte
+  const chico = await dibujar(300);
+  const { data } = chico.getContext('2d')!.getImageData(0, 0, chico.width, chico.height);
+  const caja = buscarTapa(data, chico.width, chico.height);
+  if (!caja) return dibujar(700);
+  const escala = Math.min(8, 700 / (caja.x1 - caja.x0));
+  const grande = await dibujar(300 * escala);
+  const recorte = document.createElement('canvas');
+  // un píxel para adentro, para no dejar una línea del fondo
+  recorte.width = (caja.x1 - caja.x0 - 2) * escala;
+  recorte.height = (caja.bottom - caja.top - 2) * escala;
+  const [x, y] = [(caja.x0 + 1) * escala, (caja.top + 1) * escala];
+  recorte.getContext('2d')!.drawImage(grande, -x, -y);
+  return recorte;
 }
 
 async function fichaEpub(datos: ArrayBuffer): Promise<Ficha> {

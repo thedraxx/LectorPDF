@@ -26,6 +26,8 @@ export class PaginaAnio {
   );
   protected readonly dias = computed(() => ultimosDias(this.diario.dias(), new Date()));
   protected readonly maximo = computed(() => Math.max(1, ...this.dias().map((d) => d.minutos)));
+  /** Con menos de media hora el gráfico no se estira: un minuto tiene que verse como un minuto. */
+  protected readonly escala = computed(() => Math.max(30, this.maximo()));
   protected readonly hayTiempo = computed(() => this.dias().some((d) => d.minutos));
   protected readonly promedio = computed(() =>
     this.resumen().promedio?.toLocaleString('es-AR', { maximumFractionDigits: 1 }),

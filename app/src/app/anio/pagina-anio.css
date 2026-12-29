@@ -16,9 +16,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 3rem clamp(1.5rem, 6vw, 6rem);
-  align-items: end;
+  align-items: start;
 }
 .pila {
+  min-height: 19rem;
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
@@ -28,13 +29,11 @@
   border-bottom: 14px solid var(--estante);
 }
 .pila li {
-  max-width: 100%;
+  width: min(280px, 100%);
 }
-.pila li:nth-child(3n + 1) {
-  translate: -10px;
-}
-.pila li:nth-child(3n + 2) {
-  translate: 8px;
+/* todos del mismo ancho y alineados: solo cambia el grosor */
+.pila app-lomo-libro {
+  width: 100%;
 }
 .pila a {
   display: block;
@@ -43,7 +42,6 @@
 .pila .nada {
   max-width: 34ch;
   padding: 3rem 0;
-  translate: none;
 }
 .grande strong {
   display: block;
@@ -83,6 +81,7 @@ dl {
   margin: 1.5rem 0 2rem;
 }
 dl div {
+  align-items: baseline;
   display: flex;
   justify-content: space-between;
   gap: 1rem;

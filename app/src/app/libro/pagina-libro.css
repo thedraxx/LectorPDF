@@ -105,3 +105,13 @@ input[type='color'] {
   padding: 3px;
   cursor: pointer;
 }
+
+h1.largo {
+  font-size: clamp(1.7rem, 3.6vw, 2.8rem);
+  line-height: 1.05;
+}
+form {
+  display: grid;
+  gap: 0.8rem;
+  width: min(30rem, 100%);
+}

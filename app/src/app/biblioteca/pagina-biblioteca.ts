@@ -6,6 +6,7 @@ import { LomoLibro } from '../comun/lomo-libro';
 import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe } from '../datos/libro';
+import { Preferencias } from '../datos/preferencias';
 import { armarEstantes, buscar } from './estantes';
 
 @Component({
@@ -22,6 +23,8 @@ import { armarEstantes, buscar } from './estantes';
 })
 export class PaginaBiblioteca {
   protected readonly biblioteca = inject(Biblioteca);
+  protected readonly preferencias = inject(Preferencias);
+  protected readonly vistas = ['portadas', 'lomos'] as const;
   protected readonly movimiento = inject(Movimiento);
   protected readonly libros = this.biblioteca.libros;
   protected readonly busqueda = signal('');

@@ -96,11 +96,22 @@
         </details>
       </div>
       <div class="datos">
-        <h1>{{ l.titulo }}</h1>
-        @if (l.autor) {
-          <p class="autor">
-            <a [routerLink]="['/autor', l.autor]">{{ l.autor }}</a>
-          </p>
+        @if (editandoDatos()) {
+          <form (submit)="$event.preventDefault(); guardarDatos(l, t.value, a.value)">
+            <label>Título <input #t required maxlength="300" [value]="l.titulo" /></label>
+            <label>Autor <input #a maxlength="200" [value]="l.autor" /></label>
+            <div class="acciones">
+              <button type="submit" class="principal">Guardar</button>
+              <button type="button" (click)="editandoDatos.set(false)">Cancelar</button>
+            </div>
+          </form>
+        } @else {
+          <h1 [class.largo]="l.titulo.length > 45">{{ l.titulo }}</h1>
+          @if (l.autor) {
+            <p class="autor">
+              <a [routerLink]="['/autor', l.autor]">{{ l.autor }}</a>
+            </p>
+          }
         }
         <p class="suave">{{ l.formato === 'pdf' ? 'PDF' : 'EPUB' }}. {{ estado(l) }}</p>
         <div class="acciones">
@@ -155,6 +166,9 @@
           </div>
         } @else {
           <div class="acciones">
+            <button type="button" class="enlace" (click)="editandoDatos.set(true)">
+              Editar título y autor
+            </button>
             <button type="button" class="enlace" (click)="biblioteca.descargar(l)">
               Descargar archivo
             </button>

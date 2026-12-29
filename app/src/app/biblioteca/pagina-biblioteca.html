@@ -3,14 +3,27 @@
   @if (libros().length) {
     <div class="cabecera">
       <h1>Tu biblioteca</h1>
-      <input
-        #q
-        type="search"
-        placeholder="Buscar título o autor"
-        aria-label="Buscar título o autor"
-        [value]="busqueda()"
-        (input)="busqueda.set(q.value)"
-      />
+      <div class="controles">
+        <div class="vistas" role="group" aria-label="Cómo ver los libros">
+          @for (v of vistas; track v) {
+            <button
+              type="button"
+              [attr.aria-pressed]="preferencias.estante() === v"
+              (click)="preferencias.elegirEstante(v)"
+            >
+              {{ v === 'portadas' ? 'Portadas' : 'Lomos' }}
+            </button>
+          }
+        </div>
+        <input
+          #q
+          type="search"
+          placeholder="Buscar título o autor"
+          aria-label="Buscar título o autor"
+          [value]="busqueda()"
+          (input)="busqueda.set(q.value)"
+        />
+      </div>
     </div>
 
     @if (!busqueda() && actual(); as l) {
@@ -42,7 +55,7 @@
           {{ e.nombre }} <span class="suave">{{ e.libros.length }}</span>
         </h2>
         <ul>
-          @for (l of e.libros; track l.id; let primero = $first) {
+          @for (l of e.libros; track l.id) {
             <li>
               <a
                 [routerLink]="['/libro', l.id]"
@@ -51,7 +64,7 @@
                 [style.view-transition-name]="viajaDesdeElEstante(l) ? 'libro' : null"
                 (click)="movimiento.viaja.set(l.id)"
               >
-                @if (primero) {
+                @if (preferencias.estante() === 'portadas') {
                   <app-tapa-libro class="frente" [libro]="l" />
                 } @else {
                   <app-lomo-libro [libro]="l" />

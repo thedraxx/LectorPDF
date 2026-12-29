@@ -3,6 +3,10 @@ import { BaseLocal } from './base-local';
 import { colorDeTapa } from './color';
 import { detectarFormato, leerFicha } from './formatos';
 import { Libro } from './libro';
+import { tituloDeArchivo } from './tapa-automatica';
+
+/** Subirlo hace que se vuelvan a leer la tapa y el título de los libros guardados. */
+const REVISION = 1;
 
 export interface Resultado {
   agregados: number;
@@ -26,15 +30,29 @@ export class Biblioteca {
   cargar(): Promise<void> {
     return (this.carga ??= this.base.listar().then((l) => {
       this.lista.set(l);
-      void this.completarColores(l);
+      void this.ponerAlDia(l);
     }));
   }
 
-  /** Los libros guardados antes de que existieran los lomos no tienen color. */
-  private async completarColores(libros: Libro[]): Promise<void> {
+  /** Aplica a los libros ya guardados las mejoras en la lectura de tapa y título. */
+  private async ponerAlDia(libros: Libro[]): Promise<void> {
     for (const l of libros) {
-      const color = !l.color && l.tapa ? await colorDeTapa(l.tapa) : undefined;
-      if (color) await this.actualizar(l.id, { color });
+      if ((l.revision ?? 0) >= REVISION) continue;
+      const cambios: Partial<Libro> = { revision: REVISION };
+      try {
+        const datos = l.formato === 'pdf' ? await this.base.archivo(l.id) : undefined;
+        const tapa = datos ? (await leerFicha(datos, 'pdf')).tapa : l.tapa;
+        // una tapa elegida a mano no se toca: solo cambia la que se recupera con "Usar la original"
+        if (l.tapaEditada) cambios.tapaOriginal = datos ? tapa : l.tapaOriginal;
+        else if (tapa) {
+          cambios.tapa = tapa;
+          cambios.color = await colorDeTapa(tapa);
+        }
+        if (!/\s/.test(l.titulo)) cambios.titulo = tituloDeArchivo(l.titulo);
+      } catch {
+        // si el archivo no se puede leer, el libro queda como estaba
+      }
+      await this.actualizar(l.id, cambios);
     }
   }
 
@@ -72,12 +90,13 @@ export class Biblioteca {
         const libro: Libro = {
           id,
           formato,
-          titulo: ficha.titulo || archivo.name.replace(/\.(pdf|epub)$/i, ''),
+          titulo: ficha.titulo || tituloDeArchivo(archivo.name),
           autor: ficha.autor,
           tapa: ficha.tapa,
           color: ficha.tapa && (await colorDeTapa(ficha.tapa)),
           agregado: Date.now(),
           avance: 0,
+          revision: REVISION,
         };
         await this.base.guardar(libro, datos);
         this.lista.update((l) => [...l, libro]);
@@ -136,6 +155,7 @@ export class Biblioteca {
       agregado: Date.now(),
       avance: 0,
       convertidoDe: pdf.id,
+      revision: REVISION,
     };
     await this.base.guardar(libro, datos);
     const anteriores = this.lista().filter((l) => l.convertidoDe === pdf.id);

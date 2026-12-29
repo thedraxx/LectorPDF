@@ -97,6 +97,13 @@ button.principal {
   color: var(--sobre-accion);
   font-weight: 700;
 }
+button.circulo {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  line-height: 1;
+}
 :focus-visible {
   outline: 3px solid var(--cinta);
   outline-offset: 2px;
