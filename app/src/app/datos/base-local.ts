@@ -101,6 +101,25 @@ export class BaseLocal {
     await Promise.all([tx.store.put(libro, libro.id), tx.store.delete(sobra), tx.done]);
   }
 
+  /** Guarda un libro de una copia de seguridad junto con sus archivos. */
+  async traer(libro: Libro, archivos: [string, ArrayBuffer][]): Promise<void> {
+    const tx = (await this.db).transaction(['libros', 'archivos'], 'readwrite');
+    await Promise.all([
+      tx.objectStore('libros').put(libro, libro.id),
+      ...archivos.map(([clave, datos]) => tx.objectStore('archivos').put(datos, clave)),
+      tx.done,
+    ]);
+  }
+
+  /** De cada día queda el valor más alto: restaurar dos veces no duplica el tiempo. */
+  async unirDiario(dias: [string, number][]): Promise<void> {
+    const tx = (await this.db).transaction('diario', 'readwrite');
+    for (const [dia, s] of dias) {
+      await tx.store.put(Math.max((await tx.store.get(dia)) ?? 0, s), dia);
+    }
+    await tx.done;
+  }
+
   async borrar(id: string): Promise<void> {
     const tx = (await this.db).transaction(['libros', 'archivos'], 'readwrite');
     const epub = (await tx.objectStore('libros').get(id))?.epub;

@@ -3,6 +3,13 @@ import { Movimiento } from '../comun/movimiento';
 
 export type Tema = 'claro' | 'oscuro';
 export type VistaEstante = 'portadas' | 'lomos';
+export interface DatosPreferencias {
+  tema: Tema;
+  letra: number;
+  meta: number;
+  estante: VistaEstante;
+  enLinea: boolean;
+}
 const CLAVE = 'lector-pdf.preferencias';
 export const LETRA = { min: 80, max: 200, paso: 10 };
 
@@ -20,31 +27,40 @@ export class Preferencias {
   /** Buscar en internet la portada y la sinopsis de los libros que se agregan. */
   readonly enLinea = signal(true);
 
+  /** Cuándo se descargó la última copia de seguridad en este navegador. */
+  readonly copia = signal(0);
+
   constructor() {
     const raiz = inject(DOCUMENT).documentElement;
-    const guardado = leer();
-    this.tema.set(guardado.tema ?? 'oscuro');
-    this.estante.set(guardado.estante ?? 'portadas');
-    this.enLinea.set(guardado.enLinea ?? true);
-    this.cambiarMeta(guardado.meta ?? 0);
-    this.cambiarLetra((guardado.letra ?? 110) - this.letra());
+    this.aplicar(leer());
     effect(() => {
       raiz.dataset['tema'] = this.tema();
       try {
-        localStorage.setItem(
-          CLAVE,
-          JSON.stringify({
-            tema: this.tema(),
-            letra: this.letra(),
-            meta: this.meta(),
-            estante: this.estante(),
-            enLinea: this.enLinea(),
-          }),
-        );
+        localStorage.setItem(CLAVE, JSON.stringify({ ...this.datos(), copia: this.copia() }));
       } catch {
         // sin almacenamiento las preferencias duran lo que la pestaña
       }
     });
+  }
+
+  datos(): DatosPreferencias {
+    return {
+      tema: this.tema(),
+      letra: this.letra(),
+      meta: this.meta(),
+      estante: this.estante(),
+      enLinea: this.enLinea(),
+    };
+  }
+
+  /** Aplica solo lo que tiene un valor válido. */
+  aplicar(p: Partial<Record<keyof DatosPreferencias | 'copia', unknown>>): void {
+    if (p.tema === 'claro' || p.tema === 'oscuro') this.tema.set(p.tema);
+    if (p.estante === 'portadas' || p.estante === 'lomos') this.estante.set(p.estante);
+    if (typeof p.enLinea === 'boolean') this.enLinea.set(p.enLinea);
+    if (Number.isInteger(p.meta)) this.cambiarMeta((p.meta as number) - this.meta());
+    if (Number.isFinite(p.letra)) this.cambiarLetra((p.letra as number) - this.letra());
+    if (Number.isFinite(p.copia)) this.copia.set(p.copia as number);
   }
 
   elegirTema(tema: Tema): void {
@@ -69,22 +85,9 @@ export class Preferencias {
   }
 }
 
-function leer(): {
-  tema?: Tema;
-  letra?: number;
-  meta?: number;
-  estante?: VistaEstante;
-  enLinea?: boolean;
-} {
+function leer(): Record<string, unknown> {
   try {
-    const p = JSON.parse(localStorage.getItem(CLAVE) ?? '{}');
-    return {
-      tema: p.tema === 'claro' || p.tema === 'oscuro' ? p.tema : undefined,
-      letra: Number.isFinite(p.letra) ? p.letra : undefined,
-      meta: Number.isInteger(p.meta) ? p.meta : undefined,
-      estante: p.estante === 'portadas' || p.estante === 'lomos' ? p.estante : undefined,
-      enLinea: typeof p.enLinea === 'boolean' ? p.enLinea : undefined,
-    };
+    return Object(JSON.parse(localStorage.getItem(CLAVE) ?? '{}'));
   } catch {
     return {};
   }

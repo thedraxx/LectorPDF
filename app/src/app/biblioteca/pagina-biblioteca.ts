@@ -7,11 +7,12 @@ import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe, faltaBuscar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
+import { CopiaSeguridad } from './copia-seguridad';
 import { armarEstantes, buscar } from './estantes';
 
 @Component({
   selector: 'app-pagina-biblioteca',
-  imports: [RouterLink, Barra, LomoLibro, TapaLibro],
+  imports: [RouterLink, Barra, CopiaSeguridad, LomoLibro, TapaLibro],
   templateUrl: './pagina-biblioteca.html',
   styleUrl: './pagina-biblioteca.css',
   host: {

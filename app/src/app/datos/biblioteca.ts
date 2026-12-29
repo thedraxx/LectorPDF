@@ -49,6 +49,12 @@ export class Biblioteca {
     return (this.carga ??= this.leerBase());
   }
 
+  /** Vuelve a leer la base después de restaurar una copia. */
+  recargar(): Promise<void> {
+    this.carga = this.leerBase();
+    return this.carga;
+  }
+
   private async leerBase(): Promise<void> {
     let libros = await this.base.listar();
     for (const { libro, sobra } of unificar(libros)) {
