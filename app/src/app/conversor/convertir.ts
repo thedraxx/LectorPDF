@@ -3,11 +3,16 @@ import { abrirPdf, leerIndicePdf } from '../datos/formatos';
 import { VINETA, armarBloques, quitarEncabezados } from './bloques';
 import { DatosLibro, escribirEpub } from './epub';
 import { leerPagina } from './leer-pagina';
+import { PedidoOcr, alinear, emparejar, reconocer } from './reconocer';
 import { armarPalabras, buscarTablas, moda, ordenarPagina } from './renglones';
 import { Bloque, Caja, Informe, Linea, textoDe } from './tipos';
 
 /** El PDF son fotos de páginas: hace falta reconocer el texto antes de convertir. */
-export class NecesitaOcr extends Error {}
+export class NecesitaOcr extends Error {
+  constructor(readonly paginas: number) {
+    super('El PDF no tiene texto');
+  }
+}
 
 const area = (c: Caja) => (c.x1 - c.x0) * (c.bottom - c.top);
 
@@ -15,10 +20,11 @@ export async function convertirPdf(
   datos: ArrayBuffer,
   libro: DatosLibro,
   progreso: (parte: number) => void,
+  ocr?: PedidoOcr,
 ): Promise<{ epub: Blob; informe: Informe }> {
   const { pdfjs, tarea, doc } = await abrirPdf(datos, { fontExtraProperties: true });
   try {
-    const cuerpo = await medirCuerpo(doc, pdfjs.OPS);
+    let cuerpo = await medirCuerpo(doc, pdfjs.OPS);
     const informe: Informe = {
       tipo: 'texto',
       paginas: doc.numPages,
@@ -38,9 +44,11 @@ export async function convertirPdf(
     const paginas: Linea[][] = [];
     const altos: number[] = [];
     const extras: { top: number; bloque: Bloque }[][] = [];
+    const sinLeer: number[] = [];
     let [total, rotos, conOcr] = [0, 0, 0];
 
     for (let n = 0; n < doc.numPages; n++) {
+      ocr?.corte.throwIfAborted();
       const pagina = await doc.getPage(n + 1);
       const p = await leerPagina(pagina, pdfjs.OPS);
       const letras = p.caracteres.filter((c) => c.texto.trim());
@@ -50,6 +58,14 @@ export async function convertirPdf(
       const grande = (i: Caja) => area(i) > 0.7 * p.ancho * p.alto;
       const hayGrande = imagenes.some(grande);
       const soloImagen = letras.length < 60 && hayGrande;
+      if (soloImagen && ocr) {
+        sinLeer.push(n);
+        altos.push(p.alto);
+        paginas.push([]);
+        extras.push([]);
+        pagina.cleanup();
+        continue;
+      }
       if (soloImagen && n) informe.paginasImagen++;
       if (hayGrande && !soloImagen) conOcr++;
 
@@ -78,16 +94,52 @@ export async function convertirPdf(
         extras[n].push({ top: caja.top, bloque: { ...vacio, tipo: 'img', imagen } });
       }
       pagina.cleanup();
-      progreso((n + 1) / doc.numPages);
+      if (!ocr) progreso((n + 1) / doc.numPages);
       // deja respirar a la pantalla entre páginas
       await new Promise((sigue) => setTimeout(sigue));
     }
 
-    if (
+    if (ocr && sinLeer.length) {
+      const leidas = await reconocer(doc, sinLeer, ocr, progreso);
+      const medida = emparejar([...leidas.values()].map((p) => p.palabras));
+      if (sinLeer.length > 0.5 * doc.numPages) {
+        cuerpo = medida || cuerpo;
+        conOcr = doc.numPages;
+      }
+      for (const [n, p] of leidas) {
+        altos[n] = p.alto;
+        const letras = p.palabras.reduce((k, w) => k + w.texto.length, 0);
+        // con tan poco texto es una lámina, una hoja en blanco o la tapa
+        if (letras < 60 && (p.tinta > 0.03 || !n)) {
+          if (!n) continue;
+          const pagina = await doc.getPage(n + 1);
+          const { width, height } = pagina.getViewport({ scale: 1 });
+          const hoja = { x0: 0, x1: width, top: 0, bottom: height };
+          for (const { datos: imagen } of await recortar(pagina, [hoja])) {
+            const bloque: Bloque = {
+              tipo: 'img',
+              pagina: n,
+              tramos: [],
+              nivel: 0,
+              tam: 0,
+              imagen,
+            };
+            extras[n].push({ top: 0, bloque });
+            informe.paginasImagen++;
+          }
+          continue;
+        }
+        const { lineas, columnas } = ordenarPagina(p.palabras, n, p.ancho, cuerpo);
+        informe.paginasColumnas += +columnas;
+        paginas[n] = lineas;
+        total += letras;
+      }
+      alinear(sinLeer.map((n) => paginas[n]));
+    } else if (
       informe.paginasImagen > 0.5 * doc.numPages ||
       (total < 50 * doc.numPages && informe.paginasImagen)
     ) {
-      throw new NecesitaOcr();
+      throw new NecesitaOcr(doc.numPages);
     }
     if (conOcr > 0.5 * doc.numPages) informe.tipo = 'ocr';
     informe.rotos = total ? (100 * rotos) / total : 0;
@@ -130,7 +182,7 @@ async function recortar(pagina: PDFPageProxy, cajas: Caja[]) {
   const lienzo = document.createElement('canvas');
   lienzo.width = viewport.width;
   lienzo.height = viewport.height;
-  await pagina.render({ canvas: lienzo, viewport }).promise;
+  await pagina.render({ canvas: lienzo, viewport, intent: 'print' }).promise;
   const salida: { caja: Caja; datos: Uint8Array }[] = [];
   for (const caja of cajas) {
     const e = viewport.scale;

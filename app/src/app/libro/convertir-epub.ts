@@ -1,7 +1,8 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import type { Informe } from '../conversor/tipos';
+import type { IdiomaOcr } from '../conversor/reconocer';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro } from '../datos/libro';
+import { Conversiones } from './conversiones';
 
 const VEREDICTOS = {
   bueno: 'El EPUB quedó bien.',
@@ -14,9 +15,31 @@ const VEREDICTOS = {
   template: `
     @if (progreso() !== null) {
       <label>
-        Convirtiendo a EPUB, {{ porcentaje() }}%
+        {{ estado()?.leyendo ? 'Leyendo el texto' : 'Convirtiendo a EPUB' }}, {{ porcentaje() }}%
         <progress max="1" [value]="progreso()"></progress>
       </label>
+      @if (estado()?.leyendo) {
+        <p class="suave">{{ espera() }} Dejá esta pestaña abierta; podés seguir usando la app.</p>
+        <div class="acciones">
+          <button type="button" (click)="conversiones.cancelar(libro().id)">Cancelar</button>
+        </div>
+      }
+    } @else if (estado()?.escaneado) {
+      <div class="informe" animate.enter="entra">
+        <p><strong>Este PDF son fotos de páginas</strong></p>
+        <p class="suave">
+          Para convertirlo hay que leer el texto de {{ estado()?.escaneado }} páginas. Lo hace tu
+          navegador, sin subir el libro, y puede tardar varios minutos.
+        </p>
+        <label class="idioma">
+          Idioma del libro
+          <select [value]="idioma()" (change)="elegir($event)">
+            <option value="spa">Español</option>
+            <option value="eng">Inglés</option>
+          </select>
+        </label>
+        <button type="button" (click)="convertir(idioma())">Leer el texto y convertir</button>
+      </div>
     } @else {
       <div class="acciones">
         @if (libro().epub) {
@@ -30,8 +53,8 @@ const VEREDICTOS = {
       </div>
     }
     <div role="status">
-      @if (error()) {
-        <p animate.enter="entra">{{ error() }}</p>
+      @if (estado()?.error; as error) {
+        <p animate.enter="entra">{{ error }}</p>
       }
       @if (informe(); as i) {
         <div class="informe" animate.enter="entra">
@@ -92,6 +115,12 @@ const VEREDICTOS = {
       border-radius: 16px;
       background: var(--pared);
     }
+    .informe button {
+      margin-top: 1rem;
+    }
+    .idioma {
+      margin-top: 1rem;
+    }
     ul {
       margin: 0.5rem 0 0;
       padding-left: 1.1rem;
@@ -111,9 +140,18 @@ export class ConvertirEpub {
   readonly libro = input.required<Libro>();
   protected readonly biblioteca = inject(Biblioteca);
   protected readonly veredictos = VEREDICTOS;
-  protected readonly progreso = signal<number | null>(null);
-  protected readonly informe = signal<Informe | null>(null);
-  protected readonly error = signal('');
+  protected readonly conversiones = inject(Conversiones);
+  protected readonly idioma = signal<IdiomaOcr>('spa');
+  protected readonly estado = computed(() => this.conversiones.de(this.libro().id));
+  protected readonly progreso = computed(() => this.estado()?.progreso ?? null);
+  protected readonly informe = computed(() => this.estado()?.informe);
+  protected readonly espera = computed(() => {
+    const m = this.estado()?.faltan;
+    if (m === undefined) return 'Calculando cuánto falta.';
+    if (m < 1) return 'Falta menos de un minuto.';
+    const n = Math.ceil(m);
+    return `Faltan unos ${n} minutos.`;
+  });
   protected readonly porcentaje = computed(() => Math.floor((this.progreso() ?? 0) * 100));
   protected readonly resumen = computed(() => {
     const i = this.informe();
@@ -128,29 +166,11 @@ export class ConvertirEpub {
     ].join(', ');
   });
 
-  protected async convertir(): Promise<void> {
-    const pdf = this.libro();
-    this.progreso.set(0);
-    this.informe.set(null);
-    this.error.set('');
-    try {
-      const { NecesitaOcr, convertirPdf } = await import('../conversor/convertir');
-      try {
-        const datos = await this.biblioteca.archivo(pdf, 'pdf');
-        const { epub, informe } = await convertirPdf(datos, pdf, (p) => this.progreso.set(p));
-        await this.biblioteca.agregarEpub(pdf, epub);
-        this.informe.set(informe);
-      } catch (e) {
-        this.error.set(
-          e instanceof NecesitaOcr
-            ? 'Este PDF son fotos de páginas, sin texto. Todavía no se puede convertir.'
-            : 'No se pudo convertir este PDF. Podés seguir leyéndolo como está.',
-        );
-      }
-    } catch {
-      this.error.set('No se pudo cargar el conversor. Revisá la conexión y probá de nuevo.');
-    } finally {
-      this.progreso.set(null);
-    }
+  protected elegir(e: Event): void {
+    this.idioma.set((e.target as HTMLSelectElement).value as IdiomaOcr);
+  }
+
+  protected convertir(idioma?: IdiomaOcr): void {
+    this.conversiones.convertir(this.libro(), idioma);
   }
 }

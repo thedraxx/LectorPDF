@@ -10,8 +10,9 @@ El proyecto recién empieza. Hoy funciona el lector web, que también convierte 
 - [x] Lector de PDF y EPUB con biblioteca local (`app/`, Angular)
 - [x] Convertir a EPUB desde el lector
 - [x] Metas, estadísticas y libros en papel
-- [ ] Código de barras e importación de Goodreads
-- [ ] OCR para libros escaneados
+- [x] Código de barras e importación de Goodreads
+- [x] Subrayados y notas
+- [x] OCR para libros escaneados, en español e inglés
 - [ ] Android y iOS
 
 ## Probar el lector

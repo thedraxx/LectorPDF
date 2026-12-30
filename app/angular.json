@@ -20,6 +20,26 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
+                "glob": "worker.min.js",
+                "input": "node_modules/tesseract.js/dist",
+                "output": "tesseract/"
+              },
+              {
+                "glob": "tesseract-core*-lstm.wasm.js",
+                "input": "node_modules/tesseract.js-core",
+                "output": "tesseract/nucleo/"
+              },
+              {
+                "glob": "*.traineddata.gz",
+                "input": "node_modules/@tesseract.js-data/spa/4.0.0_best_int",
+                "output": "tesseract/idiomas/"
+              },
+              {
+                "glob": "*.traineddata.gz",
+                "input": "node_modules/@tesseract.js-data/eng/4.0.0_best_int",
+                "output": "tesseract/idiomas/"
+              },
+              {
                 "glob": "zxing_reader.wasm",
                 "input": "node_modules/zxing-wasm/dist/reader",
                 "output": "zxing/"
@@ -54,15 +74,15 @@
                 "output": "pdfjs/iccs"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ],
+            "styles": ["src/styles.css"],
             "allowedCommonJsDependencies": [
               "epubjs",
               "event-emitter",
               "@xmldom/xmldom",
               "path-webpack",
               "jszip",
+              "tesseract.js",
+              "regenerator-runtime",
               "localforage",
               "marks-pane",
               "lodash"
@@ -107,9 +127,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "setupFiles": [
-              "src/test-setup.ts"
-            ]
+            "setupFiles": ["src/test-setup.ts"]
           }
         }
       }

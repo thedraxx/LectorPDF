@@ -38,6 +38,8 @@ Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/public
 - `src/app/datos/subrayados.ts` y `src/app/lector/marcar.ts`: subrayados y notas, con su lugar en cada formato
 - `src/app/comun/`: tapa, lomo, barra de navegación, íconos y animaciones (`movimiento.ts`)
 - `src/app/conversor/`: convierte PDF a EPUB dentro del navegador. `leer-pagina.ts` saca letras e imágenes, `renglones.ts` y `bloques.ts` rearman el texto y `epub.ts` escribe el archivo
+- `src/app/conversor/reconocer.ts`: lee el texto de los PDF escaneados con tesseract.js. El motor y los idiomas (español e inglés) se publican con la app, en `tesseract/`
+- `src/app/libro/conversiones.ts`: conversiones en marcha; siguen aunque se salga de la ficha
 - `src/app/lector/`: pantalla de lectura. `vista-pdf.ts` usa PDF.js y `vista-epub.ts` usa epub.js; las dos cumplen la interfaz `Vista`
 
 `package.json` fuerza una versión nueva de `@xmldom/xmldom` porque la que pide epub.js tiene fallas de seguridad conocidas.
