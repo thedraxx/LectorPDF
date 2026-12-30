@@ -13,6 +13,7 @@ El proyecto recién empieza. Hoy funciona el lector web, que también convierte 
 - [x] Código de barras e importación de Goodreads
 - [x] Subrayados y notas
 - [x] OCR para libros escaneados, en español e inglés
+- [x] Estantería con adornos y vista en 3D
 - [ ] Android y iOS
 
 ## Probar el lector

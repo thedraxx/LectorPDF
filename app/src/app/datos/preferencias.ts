@@ -1,5 +1,6 @@
 import { DOCUMENT, Injectable, effect, inject, signal } from '@angular/core';
 import { Movimiento } from '../comun/movimiento';
+import { Adorno, adornosValidos } from './adornos';
 
 export type Tema = 'claro' | 'oscuro';
 export type VistaEstante = 'portadas' | 'lomos';
@@ -19,6 +20,7 @@ export interface DatosPreferencias {
   enLinea: boolean;
   material: Material;
   ordenEstantes: string[];
+  adornos: Adorno[];
 }
 const CLAVE = 'lector-pdf.preferencias';
 export const LETRA = { min: 80, max: 200, paso: 10 };
@@ -37,6 +39,7 @@ export class Preferencias {
   readonly material = signal<Material>('liso');
   /** Claves de los estantes en el orden elegido. Vacío es el automático. */
   readonly ordenEstantes = signal<string[]>([]);
+  readonly adornos = signal<Adorno[]>([]);
 
   /** Buscar en internet la portada y la sinopsis de los libros que se agregan. */
   readonly enLinea = signal(true);
@@ -66,11 +69,13 @@ export class Preferencias {
       enLinea: this.enLinea(),
       material: this.material(),
       ordenEstantes: this.ordenEstantes(),
+      adornos: this.adornos(),
     };
   }
 
   /** Aplica solo lo que tiene un valor válido. */
   aplicar(p: Partial<Record<keyof DatosPreferencias | 'copia', unknown>>): void {
+    if (p.adornos) this.adornos.set(adornosValidos(p.adornos));
     if (p.tema === 'claro' || p.tema === 'oscuro') this.tema.set(p.tema);
     if (p.estante === 'portadas' || p.estante === 'lomos') this.estante.set(p.estante);
     if (typeof p.enLinea === 'boolean') this.enLinea.set(p.enLinea);

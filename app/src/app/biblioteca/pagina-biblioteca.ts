@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AdornoPlano } from '../comun/adorno-plano';
 import { Barra } from '../comun/barra';
 import { Movimiento } from '../comun/movimiento';
 import { LomoLibro } from '../comun/lomo-libro';
@@ -9,11 +10,11 @@ import { Libro, estadoDe, faltaBuscar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
 import { armarSagas } from '../datos/sagas';
 import { CopiaSeguridad } from './copia-seguridad';
-import { armarEstantes, buscar } from './estantes';
+import { armarEstantes, buscar, conAdornos } from './estantes';
 
 @Component({
   selector: 'app-pagina-biblioteca',
-  imports: [RouterLink, Barra, CopiaSeguridad, LomoLibro, TapaLibro],
+  imports: [RouterLink, AdornoPlano, Barra, CopiaSeguridad, LomoLibro, TapaLibro],
   templateUrl: './pagina-biblioteca.html',
   styleUrl: './pagina-biblioteca.css',
   host: {
@@ -45,7 +46,11 @@ export class PaginaBiblioteca {
   );
   protected readonly todasLasSagas = signal(false);
   protected readonly estantes = computed(() =>
-    armarEstantes(this.encontrados(), this.preferencias.ordenEstantes()),
+    conAdornos(
+      armarEstantes(this.encontrados(), this.preferencias.ordenEstantes()),
+      // al buscar solo importan los libros
+      this.busqueda() ? [] : this.preferencias.adornos(),
+    ),
   );
 
   constructor() {

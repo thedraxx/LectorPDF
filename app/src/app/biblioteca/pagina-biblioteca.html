@@ -14,6 +14,7 @@
               {{ v === 'portadas' ? 'Portadas' : 'Lomos' }}
             </button>
           }
+          <a routerLink="/sala" aria-label="Ver en 3D">3D</a>
         </div>
         <a class="ordenar" routerLink="/estanteria">Ordenar</a>
         <input
@@ -62,22 +63,26 @@
           {{ e.nombre }} <span class="suave">{{ e.libros.length }}</span>
         </h2>
         <ul class="mueble" [attr.data-material]="preferencias.material()">
-          @for (l of e.libros; track l.id) {
-            <li>
-              <a
-                [routerLink]="['/libro', l.id]"
-                [attr.aria-label]="l.titulo + (l.autor ? ', de ' + l.autor : '')"
-                [title]="l.titulo"
-                [style.view-transition-name]="viajaDesdeElEstante(l) ? 'libro' : null"
-                (click)="movimiento.viaja.set(l.id)"
-              >
-                @if (preferencias.estante() === 'portadas') {
-                  <app-tapa-libro class="frente" [libro]="l" />
-                } @else {
-                  <app-lomo-libro [libro]="l" />
-                }
-              </a>
-            </li>
+          @for (p of e.piezas; track p.id) {
+            @if (p.adorno; as a) {
+              <li class="adorno"><app-adorno [tipo]="a.tipo" /></li>
+            } @else if (p.libro; as l) {
+              <li>
+                <a
+                  [routerLink]="['/libro', l.id]"
+                  [attr.aria-label]="l.titulo + (l.autor ? ', de ' + l.autor : '')"
+                  [title]="l.titulo"
+                  [style.view-transition-name]="viajaDesdeElEstante(l) ? 'libro' : null"
+                  (click)="movimiento.viaja.set(l.id)"
+                >
+                  @if (preferencias.estante() === 'portadas') {
+                    <app-tapa-libro class="frente" [libro]="l" />
+                  } @else {
+                    <app-lomo-libro [libro]="l" />
+                  }
+                </a>
+              </li>
+            }
           }
         </ul>
       </section>

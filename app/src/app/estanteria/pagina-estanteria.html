@@ -1,5 +1,5 @@
 <app-barra />
-<main class="pagina" [class.con-libro]="!!libro()">
+<main class="pagina" [class.con-libro]="!!pieza()">
   <div class="cabecera">
     <h1>Tu estantería</h1>
     <a class="boton" routerLink="/">Listo</a>
@@ -30,9 +30,24 @@
     <p>Todavía no hay libros para ordenar. <a routerLink="/">Agregá el primero</a>.</p>
   } @else if (!cargando()) {
     <p class="ayuda">
-      Arrastrá un libro para cambiarlo de lugar o de estante. En el celular, mantenelo apretado un
-      momento. También podés tocarlo y usar los botones.
+      Arrastrá un libro o un adorno para cambiarlo de lugar o de estante. En el celular, mantenelo
+      apretado un momento. También podés tocarlo y usar los botones.
     </p>
+    <section class="paleta" aria-labelledby="titulo-adornos">
+      <h2 id="titulo-adornos">Adornos</h2>
+      <div>
+        @for (a of adornos; track a.tipo) {
+          <button
+            type="button"
+            [attr.aria-label]="'Poner: ' + a.nombre"
+            [title]="a.nombre"
+            (click)="agregarAdorno(a.tipo)"
+          >
+            <img [src]="'adornos/' + a.tipo + '.webp'" alt="" />
+          </button>
+        }
+      </div>
+    </section>
     <form class="nuevo" (submit)="$event.preventDefault(); crear(n)">
       <label for="nuevo-estante">Nuevo estante</label>
       <input #n id="nuevo-estante" maxlength="40" autocomplete="off" placeholder="Favoritos" />
@@ -94,25 +109,28 @@
             [cdkDropListEnterPredicate]="acepta"
             (cdkDropListDropped)="soltar($event)"
           >
-            @for (l of e.libros; track l.id) {
+            @for (p of e.piezas; track p.id) {
               <li
                 cdkDrag
-                [cdkDragData]="l"
+                [cdkDragData]="p"
                 [cdkDragStartDelay]="{ touch: 220, mouse: 0 }"
-                [class.elegido]="elegido() === l.id"
+                [class.elegido]="elegido() === p.id"
+                [class.adorno]="!!p.adorno"
               >
                 <button
                   type="button"
                   class="libro"
-                  [attr.aria-pressed]="elegido() === l.id"
-                  [attr.aria-label]="l.titulo"
-                  [title]="l.titulo"
-                  (click)="tocar(l)"
+                  [attr.aria-pressed]="elegido() === p.id"
+                  [attr.aria-label]="nombreDe(p)"
+                  [title]="nombreDe(p)"
+                  (click)="tocar(p.id)"
                 >
-                  @if (preferencias.estante() === 'portadas') {
-                    <app-tapa-libro class="frente" [libro]="l" />
+                  @if (p.adorno) {
+                    <app-adorno [tipo]="p.adorno.tipo" />
+                  } @else if (preferencias.estante() === 'portadas') {
+                    <app-tapa-libro class="frente" [libro]="p.libro" />
                   } @else {
-                    <app-lomo-libro [libro]="l" />
+                    <app-lomo-libro [libro]="p.libro" />
                   }
                 </button>
               </li>
@@ -126,14 +144,14 @@
   }
 </main>
 
-@if (libro(); as l) {
-  <div class="mando" role="toolbar" aria-label="Mover el libro elegido">
-    <strong>{{ l.titulo }}</strong>
+@if (pieza(); as p) {
+  <div class="mando" role="toolbar" aria-label="Mover lo elegido">
+    <strong>{{ nombreDe(p.cual) }}</strong>
     <button
       type="button"
       class="circulo"
       aria-label="Mover a la izquierda"
-      [disabled]="lugar() <= 0"
+      [disabled]="p.lugar <= 0"
       (click)="correr(-1)"
     >
       ←
@@ -142,7 +160,7 @@
       type="button"
       class="circulo"
       aria-label="Mover a la derecha"
-      [disabled]="lugar() + 1 >= (suEstante()?.libros?.length ?? 0)"
+      [disabled]="p.lugar + 1 >= p.estante.piezas.length"
       (click)="correr(1)"
     >
       →
@@ -150,11 +168,14 @@
     @if (destinos().length > 1) {
       <select #d aria-label="Pasar a otro estante" (change)="mudar(d.value)">
         @for (e of destinos(); track e.clave) {
-          <option [value]="e.clave" [selected]="e.clave === suEstante()?.clave">
+          <option [value]="e.clave" [selected]="e.clave === p.estante.clave">
             {{ e.nombre }}
           </option>
         }
       </select>
+    }
+    @if (p.cual.adorno) {
+      <button type="button" (click)="quitarAdorno(p.cual.id)">Quitar</button>
     }
     <button type="button" (click)="elegido.set(null)">Cerrar</button>
   </div>

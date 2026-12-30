@@ -169,3 +169,25 @@ li {
     grid-column: 1 / -1;
   }
 }
+
+.paleta div {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding: 4px;
+  overflow-x: auto;
+}
+.paleta button {
+  display: flex;
+  flex: none;
+  align-items: end;
+  justify-content: center;
+  width: 5.2rem;
+  height: 5.6rem;
+  padding: 0.6rem;
+  border-radius: 16px;
+}
+.paleta img {
+  max-width: 100%;
+  max-height: 100%;
+}

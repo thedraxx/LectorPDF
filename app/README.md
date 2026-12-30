@@ -34,7 +34,9 @@ Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/public
 - `src/app/datos/goodreads.ts`: importación del CSV de Goodreads
 - `src/app/datos/codigo-de-barras.ts` e `isbn.ts`: lector de códigos (zxing-wasm) y búsqueda por ISBN
 - `src/app/datos/ritmo.ts` y `sagas.ts`: tiempo que falta, avance de la meta y orden de las sagas
-- `src/app/estanteria/`: ordenar los libros y elegir el material del mueble
+- `src/app/estanteria/`: ordenar los libros, elegir el material del mueble y poner adornos
+- `src/app/sala/`: la biblioteca en 3D, con three.js. `mueble.ts` reparte los libros en tablas, `libros-3d.ts` y `adornos-3d.ts` arman los modelos y `escena.ts` maneja la cámara, la luz y los toques
+- `public/adornos/`: las imágenes salen de los modelos 3D. Si cambiás uno, empaquetá `herramientas/fotos-adornos.ts` con esbuild, abrilo en el navegador y guardá lo que deja en `fotos`
 - `src/app/datos/subrayados.ts` y `src/app/lector/marcar.ts`: subrayados y notas, con su lugar en cada formato
 - `src/app/comun/`: tapa, lomo, barra de navegación, íconos y animaciones (`movimiento.ts`)
 - `src/app/conversor/`: convierte PDF a EPUB dentro del navegador. `leer-pagina.ts` saca letras e imágenes, `renglones.ts` y `bloques.ts` rearman el texto y `epub.ts` escribe el archivo

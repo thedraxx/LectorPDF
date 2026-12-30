@@ -32,6 +32,13 @@
   min-height: 2.15rem;
   background: none;
 }
+.vistas a {
+  display: flex;
+  align-items: center;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  text-decoration: none;
+}
 .vistas button[aria-pressed='true'] {
   background: var(--fondo);
   font-weight: 700;

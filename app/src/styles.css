@@ -310,3 +310,6 @@ ul.mueble > li,
   height: 178px;
   object-fit: cover;
 }
+.mueble .adorno {
+  margin-inline: 8px 12px;
+}

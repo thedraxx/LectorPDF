@@ -1,0 +1,68 @@
+<app-barra />
+<main>
+  <h1 class="oculto">Tu biblioteca en 3D</h1>
+  <div class="cuarto" [class.lista]="estado() === 'listo'">
+    <canvas #lienzo aria-hidden="true"></canvas>
+  </div>
+
+  <div class="mandos">
+    <div class="vistas" role="group" aria-label="Cómo ver los libros">
+      <button type="button" aria-pressed="false" (click)="ver('portadas')">Portadas</button>
+      <button type="button" aria-pressed="false" (click)="ver('lomos')">Lomos</button>
+      <button type="button" aria-pressed="true">3D</button>
+    </div>
+    @if (estantes().length > 1) {
+      <select #s aria-label="Acercarse a un estante" (change)="irA(s.value)">
+        <option value="">Todo el mueble</option>
+        @for (e of estantes(); track e.clave) {
+          <option [value]="e.clave">{{ e.nombre }}</option>
+        }
+      </select>
+    }
+    <a class="ordenar" routerLink="/estanteria">Ordenar</a>
+  </div>
+
+  @if (estado() === 'falla') {
+    <p class="aviso" role="alert">
+      Este navegador no puede mostrar la vista 3D. <a routerLink="/">Volver a la biblioteca</a>
+    </p>
+  } @else if (cargada() && !estantes().length) {
+    <p class="aviso">Tu estante está vacío. Agregá un libro para verlo acá.</p>
+  } @else if (estado() === 'cargando') {
+    <p class="aviso" role="status">Armando el mueble…</p>
+  }
+
+  <!-- el dibujo no se puede recorrer con teclado ni con lector de pantalla: esta lista sí -->
+  <ul class="oculto lista">
+    @for (e of estantes(); track e.clave) {
+      @for (l of e.libros; track l.id) {
+        <li>
+          <button type="button" (click)="elegido.set(l.id)">
+            {{ l.titulo }}, en {{ e.nombre }}
+          </button>
+        </li>
+      }
+    }
+  </ul>
+
+  @if (libro(); as l) {
+    <section class="ficha" aria-live="polite" animate.enter="entra" animate.leave="sale">
+      <h2>{{ l.titulo }}</h2>
+      @if (l.autor) {
+        <p>{{ l.autor }}</p>
+      }
+      <p class="suave">{{ detalle() }}</p>
+      <div class="acciones">
+        @if (l.formato !== 'papel') {
+          <a class="boton" [routerLink]="['/leer', l.id]">{{
+            l.avance > 0 ? 'Seguir leyendo' : 'Leer'
+          }}</a>
+        }
+        <a [class]="l.formato === 'papel' ? 'boton' : 'ordenar'" [routerLink]="['/libro', l.id]"
+          >Ver ficha</a
+        >
+        <button type="button" (click)="elegido.set(null)">Guardar en el estante</button>
+      </div>
+    </section>
+  }
+</main>

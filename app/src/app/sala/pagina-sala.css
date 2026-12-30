@@ -1,0 +1,164 @@
+:host {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+app-barra {
+  position: relative;
+  z-index: 3;
+}
+main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.cuarto {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+.cuarto.lista {
+  opacity: 1;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+.mandos {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  max-width: calc(100% - 1.5rem);
+  translate: -50%;
+}
+.vistas {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--boton);
+}
+.vistas button {
+  min-height: 2.15rem;
+  background: none;
+}
+.vistas button[aria-pressed='true'] {
+  background: var(--fondo);
+  font-weight: 700;
+}
+.mandos select {
+  min-width: 0;
+  max-width: 12rem;
+  border-radius: 999px;
+}
+.ordenar {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--boton);
+  text-decoration: none;
+}
+.aviso {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.8rem 1.2rem;
+  border-radius: 16px;
+  background: var(--panel);
+  translate: -50%;
+}
+.lista {
+  position: absolute;
+}
+.lista:focus-within {
+  z-index: 4;
+  top: 4.5rem;
+  left: 1rem;
+  width: min(22rem, 90%);
+  height: auto;
+  max-height: 50%;
+  margin: 0;
+  padding: 0.6rem;
+  overflow: auto;
+  clip-path: none;
+  border-radius: 16px;
+  background: var(--panel);
+  list-style: none;
+}
+.ficha {
+  position: absolute;
+  top: 50%;
+  left: min(58%, 100% - 24rem);
+  display: grid;
+  gap: 0.4rem;
+  width: 22rem;
+  padding: 1.5rem;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 18px 60px #0007;
+  translate: 0 -50%;
+}
+.ficha h2 {
+  overflow-wrap: anywhere;
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: 0.9rem;
+}
+.entra {
+  animation: ficha 0.5s 0.25s var(--fluido) both;
+}
+.sale {
+  animation: ficha 0.2s var(--fluido) reverse forwards;
+}
+@keyframes ficha {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (max-width: 640px) {
+  main {
+    /* la barra de navegación va abajo */
+    margin-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+  .mandos {
+    width: calc(100% - 1.5rem);
+    justify-content: space-between;
+  }
+  .mandos button,
+  .mandos .ordenar {
+    padding-inline: 0.75rem;
+  }
+  .mandos select {
+    flex: 1;
+  }
+  .ficha {
+    inset: auto 0.75rem 0.75rem;
+    width: auto;
+    padding: 1.1rem 1.2rem;
+    translate: none;
+  }
+}
+@media (max-width: 400px) {
+  .mandos .ordenar {
+    display: none;
+  }
+}

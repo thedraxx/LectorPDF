@@ -1,4 +1,5 @@
 import { comparable, nombreDerecho } from '../datos/autores';
+import { Adorno } from '../datos/adornos';
 import { Estado, Libro, estadoDe } from '../datos/libro';
 import { rango } from '../datos/sagas';
 
@@ -71,6 +72,44 @@ export function armarEstantes(libros: Libro[], orden: readonly string[] = []): E
     .filter((e) => grupos.has(e.clave))
     .map((e) => ({ ...e, libros: acomodar(e.clave, grupos.get(e.clave)!) }))
     .sort((a, b) => puesto(a.clave) - puesto(b.clave));
+}
+
+/** Lo que se apoya en un estante: un libro o un adorno. */
+export type Pieza =
+  | { id: string; libro: Libro; adorno?: undefined }
+  | { id: string; adorno: Adorno; libro?: undefined };
+
+/** Pone cada adorno entre los libros. Los de un estante que ya no está pasan al primero. */
+export function conAdornos(
+  estantes: Estante[],
+  adornos: readonly Adorno[],
+): (Estante & { piezas: Pieza[] })[] {
+  const claves = new Set(estantes.map((e) => e.clave));
+  return estantes.map((e, i) => {
+    const suyos = adornos.filter((a) => a.en === e.clave || (!i && !claves.has(a.en)));
+    const piezas = e.libros.flatMap((libro, n): Pieza[] => [
+      ...suyos.filter((a) => a.n === n).map((adorno) => ({ id: adorno.id, adorno })),
+      { id: libro.id, libro },
+    ]);
+    const alFinal = suyos.filter((a) => a.n >= e.libros.length);
+    return { ...e, piezas: [...piezas, ...alFinal.map((adorno) => ({ id: adorno.id, adorno }))] };
+  });
+}
+
+/** Guarda el orden de un estante: cada adorno anota cuántos libros tiene antes. */
+export function anotarAdornos(
+  adornos: readonly Adorno[],
+  clave: string,
+  piezas: Pieza[],
+): Adorno[] {
+  let n = 0;
+  const suyos: Adorno[] = [];
+  for (const p of piezas) {
+    if (p.adorno) suyos.push({ ...p.adorno, en: clave, n });
+    else n++;
+  }
+  const ids = new Set(suyos.map((a) => a.id));
+  return [...adornos.filter((a) => !ids.has(a.id)), ...suyos];
 }
 
 export const CRITERIOS = {

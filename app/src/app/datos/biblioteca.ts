@@ -291,6 +291,9 @@ export class Biblioteca {
           ]),
       ),
     );
+    this.preferencias.adornos.update((l) =>
+      l.map((a) => (a.en === vieja ? { ...a, en: nueva } : a)),
+    );
     this.preferencias.ordenEstantes.update((o) => [
       ...new Set(o.map((c) => (c === vieja ? nueva : c))),
     ]);
