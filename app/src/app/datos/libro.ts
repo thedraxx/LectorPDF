@@ -74,6 +74,8 @@ export interface Libro {
   /** De 1 a 5. */
   puntaje?: number;
   estante?: string;
+  /** Lugar elegido a mano. Vale solo mientras el libro siga en ese estante. */
+  orden?: { en: string; n: number };
   /** Versión del método que sacó tapa y título del archivo. */
   revision?: number;
   /** Versiones anteriores guardaban el EPUB como otro libro: `unificar` los junta. */

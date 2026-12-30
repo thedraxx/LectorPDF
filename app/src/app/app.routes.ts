@@ -24,6 +24,11 @@ export const routes: Routes = [
     title: 'Autor, LectorPDF',
   },
   {
+    path: 'estanteria',
+    loadComponent: () => import('./estanteria/pagina-estanteria').then((m) => m.PaginaEstanteria),
+    title: 'Tu estantería, LectorPDF',
+  },
+  {
     path: 'saga/:nombre',
     loadComponent: () => import('./saga/pagina-saga').then((m) => m.PaginaSaga),
     title: 'Saga, LectorPDF',

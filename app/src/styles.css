@@ -227,3 +227,86 @@ a.boton {
     transition: none !important;
   }
 }
+
+/* El mueble donde van los libros. Cada fila mide lo mismo, y la tabla se repite debajo. */
+.mueble {
+  --fila: 226px;
+  --alto: 212px;
+  --fondo-mueble: var(--pared);
+  --canto: var(--estante);
+  --tabla: color-mix(in srgb, var(--estante) 60%, #000);
+  --sombra: transparent;
+  --veta: none;
+  background:
+    repeating-linear-gradient(
+      var(--sombra) 0,
+      transparent 46px var(--alto),
+      var(--canto) var(--alto) calc(var(--alto) + 3px),
+      var(--tabla) calc(var(--alto) + 3px) var(--fila)
+    ),
+    var(--veta), var(--fondo-mueble);
+}
+.mueble[data-material='roble'] {
+  --fondo-mueble: #a9793f;
+  --canto: #e0b476;
+  --tabla: #b98546;
+  --sombra: rgb(40 20 0 / 0.5);
+  --veta: url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27900%27%20height%3D%27226%27%3E%3Cfilter%20id%3D%27v%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.006%20.19%27%20numOctaves%3D%274%27%20seed%3D%277%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.28%20%200%200%200%200%200.14%20%200%200%200%200%200.03%20%200%200%200%202.2%20-0.92%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27900%27%20height%3D%27226%27%20filter%3D%27url%28%23v%29%27%2F%3E%3C%2Fsvg%3E');
+}
+.mueble[data-material='nogal'] {
+  --fondo-mueble: #4a2f20;
+  --canto: #8a5f42;
+  --tabla: #5f3d29;
+  --sombra: rgb(0 0 0 / 0.55);
+  --veta: url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27900%27%20height%3D%27226%27%3E%3Cfilter%20id%3D%27v%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.006%20.19%27%20numOctaves%3D%274%27%20seed%3D%277%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.08%20%200%200%200%200%200.03%20%200%200%200%200%200.01%20%200%200%200%202.4%20-1.01%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27900%27%20height%3D%27226%27%20filter%3D%27url%28%23v%29%27%2F%3E%3C%2Fsvg%3E');
+}
+.mueble[data-material='blanco'] {
+  --fondo-mueble: #dcdad4;
+  --canto: #ffffff;
+  --tabla: #c9c6be;
+  --sombra: rgb(60 55 45 / 0.35);
+}
+.mueble[data-material='verde'] {
+  --fondo-mueble: #1f3d33;
+  --canto: #4b7565;
+  --tabla: #2a5145;
+  --sombra: rgb(0 0 0 / 0.45);
+}
+ul.mueble {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 3px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 14px 14px 0 0;
+  list-style: none;
+}
+ul.mueble > li,
+/* mientras se arrastra, el libro está fuera de la lista */
+.cdk-drag-preview {
+  display: flex;
+  align-items: end;
+  height: 226px;
+  padding-bottom: 14px;
+  list-style: none;
+}
+.cdk-drag-preview {
+  filter: drop-shadow(0 18px 18px rgb(0 0 0 / 0.45));
+}
+.cdk-drag-preview button {
+  padding: 0;
+  background: none !important;
+}
+.cdk-drag-animating {
+  transition: transform 0.28s var(--fluido);
+}
+.frente {
+  margin-right: 14px;
+}
+/* todas de la misma altura, con el ancho que tenga cada tapa */
+.frente :is(img, .lisa) {
+  width: auto;
+  max-width: 170px;
+  height: 178px;
+  object-fit: cover;
+}

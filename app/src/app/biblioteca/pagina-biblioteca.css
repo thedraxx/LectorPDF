@@ -67,27 +67,6 @@
 .estante h2 span {
   font-weight: 400;
 }
-/* cada fila mide lo mismo, y la tabla del estante se repite debajo de cada una */
-.estante ul {
-  --fila: 226px;
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 3px;
-  margin: 0;
-  padding: 0 14px;
-  list-style: none;
-  background: repeating-linear-gradient(
-    var(--pared) 0 212px,
-    var(--estante) 212px 215px,
-    color-mix(in srgb, var(--estante) 60%, #000) 215px var(--fila)
-  );
-}
-.estante li {
-  height: var(--fila);
-  padding-bottom: 14px;
-  display: flex;
-  align-items: end;
-}
 .estante a {
   display: block;
   text-decoration: none;
@@ -96,16 +75,6 @@
 .estante a:hover,
 .estante a:focus-visible {
   translate: 0 -10px;
-}
-.frente {
-  margin-right: 14px;
-}
-/* todas de la misma altura, con el ancho que tenga cada tapa */
-.frente ::ng-deep :is(img, .lisa) {
-  width: auto;
-  max-width: 170px;
-  height: 178px;
-  object-fit: cover;
 }
 .sin {
   padding: 3rem 0;
@@ -133,9 +102,6 @@
 
 .estante a:active {
   scale: 0.97;
-}
-.estante ul {
-  border-radius: 14px 14px 0 0;
 }
 .actual > a {
   text-decoration: none;
@@ -187,4 +153,14 @@
 }
 .sagas span {
   flex: none;
+}
+
+.ordenar {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--boton);
+  text-decoration: none;
 }

@@ -15,6 +15,7 @@
             </button>
           }
         </div>
+        <a class="ordenar" routerLink="/estanteria">Ordenar</a>
         <input
           #q
           type="search"
@@ -60,7 +61,7 @@
         <h2>
           {{ e.nombre }} <span class="suave">{{ e.libros.length }}</span>
         </h2>
-        <ul>
+        <ul class="mueble" [attr.data-material]="preferencias.material()">
           @for (l of e.libros; track l.id) {
             <li>
               <a

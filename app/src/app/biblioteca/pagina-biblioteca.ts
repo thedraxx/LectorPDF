@@ -44,7 +44,9 @@ export class PaginaBiblioteca {
     armarSagas(this.libros()).filter((s) => s.libros.length > 1),
   );
   protected readonly todasLasSagas = signal(false);
-  protected readonly estantes = computed(() => armarEstantes(this.encontrados()));
+  protected readonly estantes = computed(() =>
+    armarEstantes(this.encontrados(), this.preferencias.ordenEstantes()),
+  );
 
   constructor() {
     this.biblioteca

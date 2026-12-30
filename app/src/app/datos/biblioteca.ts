@@ -254,6 +254,61 @@ export class Biblioteca {
     if (otro) this.completarSiCorresponde([l.id]);
   }
 
+  /**
+   * Deja un estante en el orden pedido. `mudan` dice a qué estante propio pasa un libro, o
+   * `undefined` si vuelve al que le toca por su estado.
+   */
+  async acomodar(
+    clave: string,
+    ids: string[],
+    mudan: Record<string, string | undefined> = {},
+  ): Promise<void> {
+    await this.actualizarVarios(
+      new Map(
+        ids.map((id, n) => [
+          id,
+          { orden: { en: clave, n }, ...(id in mudan && { estante: mudan[id] }) },
+        ]),
+      ),
+    );
+  }
+
+  /** Vuelve al orden automático. */
+  async soltarOrden(ids: string[]): Promise<void> {
+    await this.actualizarVarios(new Map(ids.map((id) => [id, { orden: undefined }])));
+  }
+
+  async renombrarEstante(de: string, a: string): Promise<void> {
+    const [vieja, nueva] = [`propio-${de}`, `propio-${a}`];
+    await this.actualizarVarios(
+      new Map(
+        this.lista()
+          .filter((l) => l.estante === de)
+          .map((l) => [
+            l.id,
+            { estante: a, orden: l.orden?.en === vieja ? { ...l.orden, en: nueva } : l.orden },
+          ]),
+      ),
+    );
+    this.preferencias.ordenEstantes.update((o) => [
+      ...new Set(o.map((c) => (c === vieja ? nueva : c))),
+    ]);
+  }
+
+  /** Se ve enseguida y se guarda después: al soltar un libro no puede volver atrás un instante. */
+  private async actualizarVarios(cambios: Map<string, Partial<Libro>>): Promise<void> {
+    const antes = this.lista();
+    this.lista.update((l) =>
+      l.map((x) => (cambios.has(x.id) ? { ...x, ...cambios.get(x.id) } : x)),
+    );
+    try {
+      await this.base.actualizarVarios(cambios);
+    } catch (e) {
+      this.lista.set(antes);
+      throw e;
+    }
+  }
+
   completarAlVer(id: string): void {
     if (this.preferencias.enLinea()) void this.completar(id).catch(() => undefined);
   }

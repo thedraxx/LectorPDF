@@ -76,6 +76,21 @@ export class BaseLocal {
     await Promise.all([...libros.map((l) => tx.store.put(l, l.id)), tx.done]);
   }
 
+  /** Cambios chicos en muchos libros, todos juntos. Devuelve cómo quedaron. */
+  async actualizarVarios(cambios: ReadonlyMap<string, Partial<Libro>>): Promise<Libro[]> {
+    const tx = (await this.db).transaction('libros', 'readwrite');
+    const listos: Libro[] = [];
+    for (const [id, cambio] of cambios) {
+      const actual = await tx.store.get(id);
+      if (!actual) continue;
+      const nuevo = { ...actual, ...cambio };
+      await tx.store.put(nuevo, id);
+      listos.push(nuevo);
+    }
+    await tx.done;
+    return listos;
+  }
+
   async quitarFichas(ids: string[]): Promise<void> {
     const tx = (await this.db).transaction('libros', 'readwrite');
     await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);

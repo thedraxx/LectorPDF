@@ -1,0 +1,161 @@
+<app-barra />
+<main class="pagina" [class.con-libro]="!!libro()">
+  <div class="cabecera">
+    <h1>Tu estantería</h1>
+    <a class="boton" routerLink="/">Listo</a>
+  </div>
+
+  <fieldset class="materiales">
+    <legend>Material</legend>
+    @for (m of materiales; track m.valor) {
+      <label [class.actual]="preferencias.material() === m.valor">
+        <input
+          type="radio"
+          name="material"
+          class="oculto"
+          [checked]="preferencias.material() === m.valor"
+          (change)="preferencias.material.set(m.valor)"
+        />
+        <span class="muestra mueble" [attr.data-material]="m.valor"></span>
+        {{ m.nombre }}
+      </label>
+    }
+  </fieldset>
+
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+
+  @if (!cargando() && !estantes().length) {
+    <p>Todavía no hay libros para ordenar. <a routerLink="/">Agregá el primero</a>.</p>
+  } @else if (!cargando()) {
+    <p class="ayuda">
+      Arrastrá un libro para cambiarlo de lugar o de estante. En el celular, mantenelo apretado un
+      momento. También podés tocarlo y usar los botones.
+    </p>
+    <form class="nuevo" (submit)="$event.preventDefault(); crear(n)">
+      <label for="nuevo-estante">Nuevo estante</label>
+      <input #n id="nuevo-estante" maxlength="40" autocomplete="off" placeholder="Favoritos" />
+      <button type="submit">Crear</button>
+    </form>
+
+    <div cdkDropListGroup>
+      @for (e of estantes(); track e.clave; let primero = $first, ultimo = $last) {
+        <section>
+          <div class="titulo">
+            @if (e.propio) {
+              <input
+                #nombre
+                class="nombre"
+                maxlength="40"
+                autocomplete="off"
+                [attr.aria-label]="'Nombre del estante ' + e.nombre"
+                [value]="e.nombre"
+                (change)="renombrar(e, nombre)"
+              />
+            } @else {
+              <h2>{{ e.nombre }}</h2>
+            }
+            <div class="controles">
+              @if (e.libros.length > 1) {
+                <select #s [attr.aria-label]="'Acomodar ' + e.nombre" (change)="acomodarPor(e, s)">
+                  <option value="">Acomodar por…</option>
+                  @for (c of criterios; track c[0]) {
+                    <option [value]="c[0]">{{ c[1] }}</option>
+                  }
+                </select>
+              }
+              <button
+                type="button"
+                class="circulo"
+                [attr.aria-label]="'Subir el estante ' + e.nombre"
+                [disabled]="primero"
+                (click)="moverEstante(e, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="circulo"
+                [attr.aria-label]="'Bajar el estante ' + e.nombre"
+                [disabled]="ultimo"
+                (click)="moverEstante(e, 1)"
+              >
+                ↓
+              </button>
+            </div>
+          </div>
+          <ul
+            class="mueble"
+            [attr.data-material]="preferencias.material()"
+            cdkDropList
+            cdkDropListOrientation="mixed"
+            [cdkDropListData]="e"
+            [cdkDropListEnterPredicate]="acepta"
+            (cdkDropListDropped)="soltar($event)"
+          >
+            @for (l of e.libros; track l.id) {
+              <li
+                cdkDrag
+                [cdkDragData]="l"
+                [cdkDragStartDelay]="{ touch: 220, mouse: 0 }"
+                [class.elegido]="elegido() === l.id"
+              >
+                <button
+                  type="button"
+                  class="libro"
+                  [attr.aria-pressed]="elegido() === l.id"
+                  [attr.aria-label]="l.titulo"
+                  [title]="l.titulo"
+                  (click)="tocar(l)"
+                >
+                  @if (preferencias.estante() === 'portadas') {
+                    <app-tapa-libro class="frente" [libro]="l" />
+                  } @else {
+                    <app-lomo-libro [libro]="l" />
+                  }
+                </button>
+              </li>
+            } @empty {
+              <li class="vacio">Arrastrá un libro hasta acá</li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  }
+</main>
+
+@if (libro(); as l) {
+  <div class="mando" role="toolbar" aria-label="Mover el libro elegido">
+    <strong>{{ l.titulo }}</strong>
+    <button
+      type="button"
+      class="circulo"
+      aria-label="Mover a la izquierda"
+      [disabled]="lugar() <= 0"
+      (click)="correr(-1)"
+    >
+      ←
+    </button>
+    <button
+      type="button"
+      class="circulo"
+      aria-label="Mover a la derecha"
+      [disabled]="lugar() + 1 >= (suEstante()?.libros?.length ?? 0)"
+      (click)="correr(1)"
+    >
+      →
+    </button>
+    @if (destinos().length > 1) {
+      <select #d aria-label="Pasar a otro estante" (change)="mudar(d.value)">
+        @for (e of destinos(); track e.clave) {
+          <option [value]="e.clave" [selected]="e.clave === suEstante()?.clave">
+            {{ e.nombre }}
+          </option>
+        }
+      </select>
+    }
+    <button type="button" (click)="elegido.set(null)">Cerrar</button>
+  </div>
+}

@@ -3,12 +3,22 @@ import { Movimiento } from '../comun/movimiento';
 
 export type Tema = 'claro' | 'oscuro';
 export type VistaEstante = 'portadas' | 'lomos';
+export const MATERIALES = [
+  { valor: 'liso', nombre: 'Liso' },
+  { valor: 'roble', nombre: 'Roble' },
+  { valor: 'nogal', nombre: 'Nogal' },
+  { valor: 'blanco', nombre: 'Blanco' },
+  { valor: 'verde', nombre: 'Verde' },
+] as const;
+export type Material = (typeof MATERIALES)[number]['valor'];
 export interface DatosPreferencias {
   tema: Tema;
   letra: number;
   meta: number;
   estante: VistaEstante;
   enLinea: boolean;
+  material: Material;
+  ordenEstantes: string[];
 }
 const CLAVE = 'lector-pdf.preferencias';
 export const LETRA = { min: 80, max: 200, paso: 10 };
@@ -23,6 +33,10 @@ export class Preferencias {
   readonly meta = signal(0);
   /** Cómo se ven los libros en el estante. */
   readonly estante = signal<VistaEstante>('portadas');
+
+  readonly material = signal<Material>('liso');
+  /** Claves de los estantes en el orden elegido. Vacío es el automático. */
+  readonly ordenEstantes = signal<string[]>([]);
 
   /** Buscar en internet la portada y la sinopsis de los libros que se agregan. */
   readonly enLinea = signal(true);
@@ -50,6 +64,8 @@ export class Preferencias {
       meta: this.meta(),
       estante: this.estante(),
       enLinea: this.enLinea(),
+      material: this.material(),
+      ordenEstantes: this.ordenEstantes(),
     };
   }
 
@@ -58,6 +74,10 @@ export class Preferencias {
     if (p.tema === 'claro' || p.tema === 'oscuro') this.tema.set(p.tema);
     if (p.estante === 'portadas' || p.estante === 'lomos') this.estante.set(p.estante);
     if (typeof p.enLinea === 'boolean') this.enLinea.set(p.enLinea);
+    const material = MATERIALES.find((m) => m.valor === p.material);
+    if (material) this.material.set(material.valor);
+    if (Array.isArray(p.ordenEstantes))
+      this.ordenEstantes.set(p.ordenEstantes.filter((c) => typeof c === 'string'));
     if (Number.isInteger(p.meta)) this.cambiarMeta((p.meta as number) - this.meta());
     if (Number.isFinite(p.letra)) this.cambiarLetra((p.letra as number) - this.letra());
     if (Number.isFinite(p.copia)) this.copia.set(p.copia as number);
