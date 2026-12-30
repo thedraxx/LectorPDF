@@ -179,3 +179,81 @@ export function buscarGuias(h: Hoja, fila: number): Caja[] {
       bottom: Math.max(...t.map((p) => p.bottom)) + 3,
     }));
 }
+
+/** Una raya de diálogo a la izquierda de `x`: un trazo largo y fino, sin nada arriba ni abajo. */
+export function buscarRaya(
+  h: Hoja,
+  x: number,
+  base: number,
+  fila: number,
+  desde = 0,
+): number | null {
+  const [x0, x1] = [
+    Math.max(0, Math.round(Math.max(desde + 1, x - 1.9 * fila))),
+    Math.round(x) - 1,
+  ];
+  const [y0, y1] = [Math.max(0, Math.round(base - 0.9 * fila)), Math.round(base + 0.1 * fila)];
+  let [izq, der, arriba, abajo, tinta] = [Infinity, -1, Infinity, -1, 0];
+  for (let y = y0; y <= Math.min(y1, h.alto - 1); y++)
+    for (let c = x0; c < x1; c++) {
+      if (h.grises[y * h.ancho + c] >= h.umbral) continue;
+      tinta++;
+      [izq, der] = [Math.min(izq, c), Math.max(der, c)];
+      [arriba, abajo] = [Math.min(arriba, y), Math.max(abajo, y)];
+    }
+  const [w, alto] = [der - izq + 1, abajo - arriba + 1];
+  if (w < 0.3 * fila || w > 1.3 * fila || alto > 0.24 * fila || tinta < 0.35 * w * alto)
+    return null;
+  // a media altura de las letras, y no un subrayado
+  const medio = (base - (arriba + abajo) / 2) / fila;
+  return medio > 0.08 && medio < 0.5 ? izq : null;
+}
+
+/** La palabra empieza con una raya que se leyó como si no estuviera: "dijo" por "—dijo". */
+export function empiezaConRaya(h: Hoja, x: number, base: number, fila: number): boolean {
+  const [y0, y1] = [Math.max(0, Math.round(base - 0.9 * fila)), Math.round(base + 0.2 * fila)];
+  let largo = 0;
+  for (let c = Math.max(0, x - 3); c < Math.min(h.ancho, x + 1.2 * fila); c++) {
+    let [arriba, abajo] = [-1, -1];
+    for (let y = y0; y <= Math.min(y1, h.alto - 1); y++) {
+      if (h.grises[y * h.ancho + c] >= h.umbral) continue;
+      if (arriba < 0) arriba = y;
+      abajo = y;
+    }
+    if (arriba < 0) {
+      if (largo) break;
+      continue;
+    }
+    const medio = (base - (arriba + abajo) / 2) / fila;
+    if (abajo - arriba > 0.2 * fila || medio < 0.08 || medio > 0.5) break;
+    largo++;
+  }
+  return largo >= 0.3 * fila;
+}
+
+/** El rectángulo que ocupa la tinta dentro de una zona, sin contar motas sueltas. */
+export function tintaEn(h: Hoja, zona: Caja, margen: number): Caja | null {
+  const [x0, x1] = [Math.max(0, Math.floor(zona.x0)), Math.min(h.ancho, Math.ceil(zona.x1))];
+  const [y0, y1] = [Math.max(0, Math.floor(zona.top)), Math.min(h.alto, Math.ceil(zona.bottom))];
+  if (x1 <= x0 || y1 <= y0) return null;
+  const columnas = new Uint16Array(x1 - x0);
+  const filas = new Uint16Array(y1 - y0);
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++)
+      if (h.grises[y * h.ancho + x] < h.umbral) {
+        columnas[x - x0]++;
+        filas[y - y0]++;
+      }
+  const extremos = (v: Uint16Array) => {
+    const con = Array.from(v.keys()).filter((i) => v[i] >= 2);
+    return [con[0] ?? -1, con[con.length - 1] ?? -1];
+  };
+  const [[a, b], [c, d]] = [extremos(columnas), extremos(filas)];
+  if (a < 0 || c < 0) return null;
+  return {
+    x0: Math.max(0, x0 + a - margen),
+    x1: Math.min(h.ancho, x0 + b + margen),
+    top: Math.max(zona.top, y0 + c - margen),
+    bottom: Math.min(zona.bottom, y0 + d + margen),
+  };
+}

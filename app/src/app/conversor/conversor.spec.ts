@@ -35,6 +35,7 @@ const nuevoInforme = (): Informe => ({
   capitulos: 0,
   imagenes: 0,
   tablas: 0,
+  formulas: 0,
   notas: 0,
   encabezados: 0,
   cortados: 0,
@@ -141,7 +142,14 @@ describe('conversor', () => {
       ...escribir('2026', 45, 85),
       ...escribir('24', 105, 85),
     ];
-    const pagina = { ancho: ANCHO, alto: 600, caracteres, imagenes: [], trazos: [...h, ...v] };
+    const pagina = {
+      ancho: ANCHO,
+      alto: 600,
+      caracteres,
+      imagenes: [],
+      dibujos: [],
+      trazos: [...h, ...v],
+    };
     expect(buscarTablas(pagina, armarPalabras(caracteres)).map((t) => t.filas)).toEqual([
       [
         ['Año', 'Libros'],
@@ -299,5 +307,47 @@ describe('conversor', () => {
         n,
       );
     expect(buscarIndice([0, 1, 2, 3].map(hoja))).toBeNull();
+  });
+
+  it('une "Capítulo 1" con su nombre', () => {
+    const grande = { tam: 20 };
+    const paginas = [
+      lineasDe([
+        ...escribir('Capítulo 1', 40, 60, { tam: 16 }),
+        ...escribir('Derivadas', 40, 110, grande),
+        ...escribir('El texto del capítulo.', 40, 160),
+      ]),
+      lineasDe(
+        [
+          ...escribir('Capítulo 2', 40, 60, { tam: 16 }),
+          ...escribir('Matrices', 40, 110, grande),
+          ...escribir('Más texto.', 40, 160),
+        ],
+        1,
+      ),
+    ];
+    const bloques = armarBloques(paginas, [[], []], 10, []);
+    expect(bloques.map((b) => [b.tipo, b.nivel, textoDe(b)])).toEqual([
+      ['h', 1, 'Capítulo 1. Derivadas'],
+      ['p', 0, 'El texto del capítulo.'],
+      ['h', 1, 'Capítulo 2. Matrices'],
+      ['p', 0, 'Más texto.'],
+    ]);
+  });
+
+  it('reconoce la nota con el número pegado a la primera palabra', () => {
+    const chica = { tam: 8 };
+    const paginas = [
+      lineasDe([
+        ...escribir('Un párrafo cualquiera.', 40, 100),
+        ...escribir('1', 40, 497, { tam: 4 }),
+        ...escribir('Lo demostró Barrow.', 42, 500, chica),
+      ]),
+    ];
+    const bloques = armarBloques(paginas, [[]], 10, []);
+    expect(bloques.map((b) => [textoDe(b), !!b.pie])).toEqual([
+      ['Un párrafo cualquiera.', false],
+      ['1Lo demostró Barrow.', true],
+    ]);
   });
 });

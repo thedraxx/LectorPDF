@@ -1,7 +1,18 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import type { Block, Word, Worker } from 'tesseract.js';
+import type { Block, Line, Word, Worker } from 'tesseract.js';
+import { limpiar } from './correcciones';
+import { Formula, SIGNO_MATE, esPalabra } from './formulas';
 import { moda } from './renglones';
-import { Hoja, buscarAlzado, buscarFotos, buscarGuias, enGrises } from './tinta';
+import {
+  Hoja,
+  buscarAlzado,
+  buscarFotos,
+  buscarGuias,
+  buscarRaya,
+  empiezaConRaya,
+  enGrises,
+  tintaEn,
+} from './tinta';
 import { Caja, Linea, Palabra } from './tipos';
 
 export type IdiomaOcr = 'spa' | 'eng';
@@ -19,6 +30,7 @@ export interface PaginaReconocida {
   /** Parte de la hoja cubierta de tinta: distingue una lámina de una hoja en blanco. */
   tinta: number;
   fotos: { caja: Caja; datos: Uint8Array }[];
+  formulas: (Formula & { datos: Uint8Array })[];
 }
 
 /** Una palabra con el número de una nota pegado: "hakama[1],". */
@@ -33,12 +45,21 @@ const LADO = 2600;
 
 const mediana = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0;
 
-/** Errores que se repiten en los diálogos: "—i¡Qué" y "—dMira". */
-const limpiar = (t: string) =>
-  t
-    .replace(/^—[\p{Ll}:<]{1,2}(?=[¿¡])/u, '—')
-    .replace(/^—\p{Ll}(?=\p{Lu}\p{Ll})/u, '—')
-    .replace(/\.{3,}/g, '…');
+/** La c, la o o la v son iguales en mayúscula y minúscula: solo las distingue la altura. */
+function porAltura(w: Word, l: Line): string {
+  const [letra, otra] = w.text;
+  const s = w.symbols?.[0];
+  if (!s || (w.text !== '0' && !(/[COSVWXZ]/.test(letra) && /\p{Ll}/u.test(otra ?? ''))))
+    return w.text;
+  const { x0, y0, x1, y1 } = l.baseline;
+  const altura = (b: { x0: number; y0: number }) =>
+    y0 + ((y1 - y0) * (b.x0 - x0)) / (x1 - x0 || 1) - b.y0;
+  const bajas = l.words.flatMap((v) =>
+    v.symbols.filter((y) => /[acemnorsuvxz]/.test(y.text)).map((y) => altura(y.bbox)),
+  );
+  if (bajas.length < 5 || altura(s.bbox) > 1.17 * mediana(bajas)) return w.text;
+  return w.text === '0' ? 'o' : letra.toLowerCase() + w.text.slice(1);
+}
 
 /**
  * Pasa lo reconocido a palabras medidas en puntos, como las de un PDF con texto.
@@ -50,6 +71,7 @@ export function palabrasDe(
   ancho: number,
   alto: number,
   llamadas?: Map<Word, Llamada>,
+  rayas?: Map<Word, number>,
 ): Palabra[] {
   const todas = bloques.flatMap((b) => b.paragraphs).flatMap((p) => p.lines);
   // en una hoja bien leída un renglón dudoso es texto corto; en una mala son manchas o dibujos
@@ -65,15 +87,27 @@ export function palabrasDe(
     const tam = r.rowHeight / escala;
     const palabras = l.words
       .filter((w) => w.text.trim())
-      .map((w) => ({
-        ...w.bbox,
-        texto: w.text,
-        llamada: llamadas?.get(w),
-      }));
-    // la raya de diálogo va pegada a lo que sigue
-    if (palabras.length > 1 && /^[—–-]$/.test(palabras[0].texto.trim())) {
-      const [raya, primera] = palabras.splice(0, 2);
-      palabras.unshift({ ...primera, x0: raya.x0, texto: `—${primera.texto}` });
+      .map((w) => {
+        const [raya, llamada] = [rayas?.get(w), llamadas?.get(w)];
+        const antes = raya === undefined ? '' : '—';
+        return {
+          ...w.bbox,
+          x0: raya ?? w.bbox.x0,
+          texto: antes + porAltura(w, l).trim(),
+          llamada: llamada && { ...llamada, antes: antes + llamada.antes },
+        };
+      });
+    // la raya de diálogo y los signos que abren van pegados a lo que sigue
+    for (let i = palabras.length - 2; i >= 0; i--) {
+      const t = palabras[i].texto.trim();
+      if (!(i ? /^—?[¿¡]$/ : /^[—–-]{0,2}[¿¡]?$/).test(t)) continue;
+      const [signo, sigue] = palabras.splice(i, 2);
+      const texto = signo.texto.trim().replace(/^[—–-]+/, '—') + sigue.texto;
+      const llamada = sigue.llamada && {
+        ...sigue.llamada,
+        antes: signo.texto.trim() + sigue.llamada.antes,
+      };
+      palabras.splice(i, 0, { ...sigue, x0: signo.x0, texto, llamada });
     }
     if (!palabras.length || !(tam > 0)) return [];
     const medio = (b.x0 + b.x1) / 2;
@@ -231,16 +265,40 @@ async function leerLlamadas(
         .filter((s) => (s.bbox.x0 + s.bbox.x1) / 2 < zona.x0)
         .map((s) => s.text)
         .join('');
-      antes = confidence > 80 || !previo ? text.replace(/\s/g, '') : previo;
+      const nuevo = text.replace(/\s/g, '');
+      // el corchete de la llamada se cuela como una "l" al final: "Kansail"
+      const colado = nuevo.length > 1 && /^[l'‘’|I!\[1]+$/.test(previo.slice(nuevo.length));
+      antes = confidence > 80 || !previo || (colado && previo.startsWith(nuevo)) ? nuevo : previo;
       // "1º" y "km2" no llevan notas
       if (!antes || /\d$/.test(antes)) continue;
     }
     const resto = w.symbols.filter((s) => (s.bbox.x0 + s.bbox.x1) / 2 > zona.x1);
-    const despues = /^[.,;:!?»”)…]*/.exec(resto.map((s) => s.text).join(''))![0];
+    const sigue = resto.map((s) => s.text).join('');
+    // "¹Lo demostró": con el número adelante, lo que sigue es la primera palabra de la nota
+    const despues = antes ? /^[.,;:!?»”)…]*/.exec(sigue)![0] : sigue;
     salida.set(w, { antes, marca, despues });
   }
   await lector.setParameters({ tessedit_pageseg_mode: '3' as never });
   return salida;
+}
+
+/** Corta un pedazo de la hoja. Devuelve su lugar en puntos. */
+async function recortar(lienzo: HTMLCanvasElement, c: Caja, escala: number) {
+  const [w, h] = [c.x1 - c.x0, c.bottom - c.top];
+  const achicar = Math.min(1, 1400 / Math.max(w, h));
+  const corte = document.createElement('canvas');
+  corte.width = w * achicar;
+  corte.height = h * achicar;
+  corte.getContext('2d')!.drawImage(lienzo, c.x0, c.top, w, h, 0, 0, corte.width, corte.height);
+  const jpg = await new Promise<Blob | null>((ok) => corte.toBlob(ok, 'image/jpeg', 0.88));
+  if (!jpg) return null;
+  const caja = {
+    x0: c.x0 / escala,
+    x1: c.x1 / escala,
+    top: c.top / escala,
+    bottom: c.bottom / escala,
+  };
+  return { caja, datos: new Uint8Array(await jpg.arrayBuffer()) };
 }
 
 /** Las fotos de la hoja, sin contar lo que se leyó como texto. */
@@ -257,21 +315,83 @@ async function recortarFotos(
     .map(({ bbox: b }) => ({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1 }));
   const salida: PaginaReconocida['fotos'] = [];
   for (const c of buscarFotos(hoja, texto)) {
-    const [w, h] = [c.x1 - c.x0, c.bottom - c.top];
-    const achicar = Math.min(1, 1400 / Math.max(w, h));
-    const corte = document.createElement('canvas');
-    corte.width = w * achicar;
-    corte.height = h * achicar;
-    corte.getContext('2d')!.drawImage(lienzo, c.x0, c.top, w, h, 0, 0, corte.width, corte.height);
-    const jpg = await new Promise<Blob | null>((ok) => corte.toBlob(ok, 'image/jpeg', 0.88));
-    if (!jpg) continue;
-    const caja = {
-      x0: c.x0 / escala,
-      x1: c.x1 / escala,
-      top: c.top / escala,
-      bottom: c.bottom / escala,
-    };
-    salida.push({ caja, datos: new Uint8Array(await jpg.arrayBuffer()) });
+    const foto = await recortar(lienzo, c, escala);
+    if (foto) salida.push(foto);
+  }
+  return salida;
+}
+
+/** Las rayas de diálogo que el reconocedor pasó por alto, con su x: "vamos, —dijo". */
+function buscarRayas(hoja: Hoja, bloques: Block[]): Map<Word, number> {
+  const salida = new Map<Word, number>();
+  for (const l of bloques.flatMap((b) => b.paragraphs).flatMap((p) => p.lines)) {
+    if (l.confidence < 60) continue;
+    const { x0, y0, x1, y1 } = l.baseline;
+    const fila = l.rowAttributes.rowHeight;
+    l.words.forEach((w, i) => {
+      const previa = l.words[i - 1];
+      const x = w.bbox.x0;
+      if (/^\s*[—–-]/.test(w.text) || /[—–-]\s*$/.test(previa?.text ?? '')) return;
+      const base = y0 + ((y1 - y0) * (x - x0)) / (x1 - x0 || 1);
+      if (empiezaConRaya(hoja, x, base, fila)) return void salida.set(w, x);
+      if (previa && x - previa.bbox.x1 < 0.6 * fila) return;
+      const raya = buscarRaya(hoja, x, base, fila, previa?.bbox.x1);
+      if (raya !== null) salida.set(w, raya);
+    });
+  }
+  return salida;
+}
+
+/**
+ * Fórmulas de una hoja escaneada: lo que queda entre dos renglones de texto, corrido del margen,
+ * y que no se pudo leer como palabras. Se guarda la foto.
+ */
+export function huecosRaros(hoja: Hoja, bloques: Block[]): Formula[] {
+  const lineas = bloques.flatMap((b) => b.paragraphs).flatMap((p) => p.lines);
+  const clara = (l: Line) => l.confidence > 78 && !SIGNO_MATE.test(l.text);
+  const margen = 0.3 * hoja.ancho;
+  const deTexto = (l: Line) => {
+    const letras = (ws: Word[]) => ws.reduce((n, w) => n + w.text.trim().length, 0);
+    const prosa = letras(l.words.filter((w) => w.confidence > 55 && esPalabra(w.text.trim())));
+    if (prosa > 0.4 * letras(l.words)) return true;
+    if (l.words.length > 3 && l.confidence > 78 && !SIGNO_MATE.test(l.text)) return true;
+    return clara(l) && l.bbox.x0 < margen;
+  };
+  const texto = lineas.filter(deTexto).sort((a, b) => a.bbox.y0 - b.bbox.y0);
+  const largas = texto.filter((l) => l.bbox.x1 - l.bbox.x0 > 0.45 * hoja.ancho);
+  if (largas.length < 3) return [];
+  const fila = mediana(largas.map((l) => l.rowAttributes.rowHeight));
+  const [izq, der] = [mediana(largas.map((l) => l.bbox.x0)), mediana(largas.map((l) => l.bbox.x1))];
+  const salida: Formula[] = [];
+  const bordes = [...texto, null];
+  let abajo = 0;
+  let previa: Line | null = null;
+  for (const l of bordes) {
+    // sin un renglón arriba no hay de dónde colgar la fórmula: es un encabezado o una mancha
+    const [y0, y1] = [abajo, l ? l.bbox.y0 : Math.min(hoja.alto * 0.92, abajo + 7 * fila)];
+    if (previa && y1 - y0 > 0.9 * fila) {
+      const zona = { x0: izq - fila, x1: der + fila, top: y0 + 2, bottom: y1 - 2 };
+      const caja = tintaEn(hoja, zona, 0.35 * fila);
+      // la línea que separa las notas al pie es ancha pero sin altura
+      const alto = caja ? caja.bottom - caja.top - 0.7 * fila : 0;
+      if (
+        caja &&
+        caja.x0 > izq + 2.2 * fila &&
+        alto > 0.35 * fila &&
+        caja.x1 - caja.x0 > 1.5 * fila
+      ) {
+        const dice = lineas.filter(
+          (x) => !deTexto(x) && x.bbox.y0 < caja.bottom && x.bbox.y1 > caja.top,
+        );
+        // un número de capítulo o "FIN" en el medio se leen bien: son texto
+        if (dice.length && dice.every(clara)) {
+          if (l && l.bbox.y1 > abajo) [abajo, previa] = [l.bbox.y1, l];
+          continue;
+        }
+        salida.push({ caja, texto: dice.map((x) => x.text.trim()).join(' ') || 'Fórmula' });
+      }
+    }
+    if (l && l.bbox.y1 > abajo) [abajo, previa] = [l.bbox.y1, l];
   }
   return salida;
 }
@@ -335,15 +455,32 @@ export async function reconocer(
       }
       const llamadas = await leerLlamadas(lector, lienzo, hoja, bloques);
       const fotos = await recortarFotos(lienzo, hoja, bloques, escala);
+      const formulas: PaginaReconocida['formulas'] = [];
+      for (const { caja, texto } of huecosRaros(hoja, bloques)) {
+        const medida = { x0: caja.x0 / escala, x1: caja.x1 / escala };
+        const [y0, y1] = [caja.top / escala, caja.bottom / escala];
+        // las fotos ya se guardaron
+        if (fotos.some(({ caja: c }) => c.top < y1 && c.bottom > y0 && c.x0 < medida.x1)) continue;
+        const foto = await recortar(lienzo, caja, escala);
+        if (foto) formulas.push({ ...foto, texto });
+      }
       const enFoto = (p: Palabra) =>
-        fotos.some(({ caja: c }) => {
+        [...fotos, ...formulas].some(({ caja: c }) => {
           const [x, y] = [(p.x0 + p.x1) / 2, (p.top + p.bottom) / 2];
           return x > c.x0 && x < c.x1 && y > c.top && y < c.bottom;
         });
       salida.set(n, {
         // lo escrito dentro de un dibujo ya se ve en el dibujo
-        palabras: palabrasDe(bloques, escala, ancho, alto, llamadas).filter((p) => !enFoto(p)),
+        palabras: palabrasDe(
+          bloques,
+          escala,
+          ancho,
+          alto,
+          llamadas,
+          buscarRayas(hoja, bloques),
+        ).filter((p) => !enFoto(p)),
         fotos,
+        formulas,
         ancho,
         alto,
         tinta: cuantaTinta(lienzo),

@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
-import { NOTA, VINETA } from './bloques';
+import { NOTA, VINETA, marcaDe } from './bloques';
+import { repararSerie } from './correcciones';
 import { Bloque, Informe, Tramo, textoDe } from './tipos';
 
 export interface DatosLibro {
@@ -12,6 +13,7 @@ export interface DatosLibro {
 const CSS = `body{line-height:1.5;margin:0 5%}
 p{margin:0;text-indent:1.3em;text-align:justify}
 h1+p,h2+p,h3+p,p.n,p.v{text-indent:0}p.n{font-size:.85em;margin:.5em 0}
+p.s{text-indent:0}figure.f img{vertical-align:middle}sub,sup{line-height:0}
 p.v{margin:.3em 0 .3em 1em}
 h1,h2,h3,h4,h5,h6{text-align:left;line-height:1.2;margin:1.5em 0 .8em;page-break-after:avoid}
 figure{margin:1em 0;text-align:center}img{max-width:100%}
@@ -65,7 +67,10 @@ export function nivelDeCorte(bloques: Bloque[]): number {
 }
 
 const nombreCap = (i: number) => `cap${String(i + 1).padStart(3, '0')}.xhtml`;
-const esRef = (t: Tramo) => t.sup && /^(\[\d{1,4}\]|\d{1,3})$/.test(t.texto.trim());
+const esRef = (t: Tramo) => t.sup && !t.mate && /^(\[\d{1,4}\]|\d{1,3})$/.test(t.texto.trim());
+
+/** Los PNG empiezan con 0x89; lo demás se guarda en JPG. */
+const nombreImagen = (n: number, d: Uint8Array) => `img${n}.${d[0] === 0x89 ? 'png' : 'jpg'}`;
 
 interface Enlace {
   id: number;
@@ -74,29 +79,53 @@ interface Enlace {
   archivoRef: string;
 }
 
-/** Une cada llamada con su nota. La numeración puede empezar de nuevo en cada hoja o capítulo. */
-function buscarNotas(capitulos: Bloque[][]) {
-  interface Punta {
-    b: Bloque;
-    t?: Tramo;
-    pagina: number;
-    cap: number;
-  }
-  const [refs, notas] = [new Map<string, Punta[]>(), new Map<string, Punta[]>()];
-  const anotar = (m: Map<string, Punta[]>, marca: string, p: Punta) => {
-    const k = marca.replace(/\D/g, '');
+interface Punta {
+  b: Bloque;
+  t?: Tramo;
+  pagina: number;
+  cap: number;
+  orden: number;
+}
+
+/** Corrige los números mal leídos de una serie y los vuelve a ordenar en el mapa. */
+function repararMarcas(m: Map<string, Punta[]>, cambiar: (p: Punta, n: number) => void): void {
+  const puntas = [...m]
+    .flatMap(([marca, ps]) => ps.map((p) => ({ p, n: Number(marca) })))
+    .sort((a, b) => a.p.orden - b.p.orden);
+  const serie = repararSerie(puntas.map((x) => x.n));
+  m.clear();
+  puntas.forEach(({ p, n }, i) => {
+    if (serie[i] !== n) cambiar(p, serie[i]);
+    const k = String(serie[i]);
     m.set(k, [...(m.get(k) ?? []), p]);
+  });
+}
+
+/** Une cada llamada con su nota. La numeración puede empezar de nuevo en cada hoja o capítulo. */
+function buscarNotas(capitulos: Bloque[][], reparar: boolean) {
+  const [refs, notas] = [new Map<string, Punta[]>(), new Map<string, Punta[]>()];
+  let orden = 0;
+  const anotar = (m: Map<string, Punta[]>, marca: string, p: Omit<Punta, 'orden'>) => {
+    const k = marca.replace(/\D/g, '');
+    m.set(k, [...(m.get(k) ?? []), { ...p, orden: orden++ }]);
   };
   capitulos.forEach((bloques, cap) => {
     for (const b of bloques) {
       if (b.tipo !== 'p') continue;
-      const marca = NOTA.exec(textoDe(b))?.[1];
+      const marca = marcaDe(b);
       const esNota = !!marca && (b.pie || b.tramos[0].sup || marca.startsWith('['));
       if (esNota) anotar(notas, marca, { b, pagina: b.pagina, cap });
       for (const t of b.tramos.slice(esNota ? 1 : 0))
         if (esRef(t)) anotar(refs, t.texto, { b, t, pagina: t.pagina ?? b.pagina, cap });
     }
   });
+  if (reparar) {
+    repararMarcas(notas, (p, n) => {
+      const t = p.b.tramos[0];
+      t.texto = t.texto.replace(/\d+/, String(n));
+    });
+    repararMarcas(refs, (p, n) => (p.t!.texto = p.t!.texto.replace(/\d+/, String(n))));
+  }
   const porNota = new Map<Bloque, Enlace>();
   const porRef = new Map<Tramo, Enlace>();
   const unir = (marca: string, n: Punta, r: Punta) => {
@@ -141,6 +170,7 @@ function aHtml(tramos: Tramo[], notas?: Notas): string {
         return `${antes}<a epub:type="noteref" id="r${nota.id}" href="${nota.archivoNota}#n${nota.id}"><sup>${escapar(marca)}</sup></a>${despues}`;
       }
       if (t.sup) h = `<sup>${h}</sup>`;
+      if (t.sub) h = `<sub>${h}</sub>`;
       if (t.cursiva) h = `<em>${h}</em>`;
       if (t.negrita) h = `<strong>${h}</strong>`;
       return h;
@@ -178,7 +208,7 @@ export async function escribirEpub(
   capitulos.forEach((cap, i) => {
     capitulos[i] = [...cap.filter((b) => !b.pie), ...cap.filter((b) => b.pie)];
   });
-  const notas = buscarNotas(capitulos);
+  const notas = buscarNotas(capitulos, informe.tipo === 'ocr');
   const imagenes: Uint8Array[] = [];
   const archivos = capitulos.map((cap, i) => {
     const titulos = cap
@@ -189,7 +219,12 @@ export async function escribirEpub(
       if (b.tipo === 'h') return `<h${b.nivel}>${aHtml(b.tramos)}</h${b.nivel}>`;
       if (b.tipo === 'img') {
         imagenes.push(b.imagen!);
-        return `<figure><img src="img${imagenes.length}.jpg" alt="Imagen de la página ${b.pagina + 1}"/></figure>`;
+        const archivo = nombreImagen(imagenes.length, b.imagen!);
+        if (b.formula) {
+          const { ancho, texto } = b.formula;
+          return `<figure class="f"><img src="${archivo}" alt="${escapar(texto)}" style="width:${ancho.toFixed(1)}em"/></figure>`;
+        }
+        return `<figure><img src="${archivo}" alt="Imagen de la página ${b.pagina + 1}"/></figure>`;
       }
       if (b.tipo === 'tabla') {
         const filas = b.filas!.map(
@@ -197,7 +232,7 @@ export async function escribirEpub(
         );
         return `<table><tbody>${filas.join('')}</tbody></table>`;
       }
-      const marca = NOTA.exec(textoDe(b))?.[1];
+      const marca = marcaDe(b);
       const nota = notas.porNota.get(b);
       if (marca && nota) {
         const resto = b.tramos.map((t) => ({ ...t }));
@@ -210,7 +245,9 @@ export async function escribirEpub(
         ? ' class="v"'
         : b.tam < cuerpo * 0.9
           ? ' class="n"'
-          : '';
+          : b.sigue
+            ? ' class="s"'
+            : '';
       return `<p${clase}>${aHtml(b.tramos, notas)}</p>`;
     });
     return { archivo: nombreCap(i), nombre, html: pagina(nombre, partes.join('\n'), idioma) };
@@ -238,7 +275,9 @@ export async function escribirEpub(
   };
   const agregarImagen = (id: string, archivo: string, datos: Blob | Uint8Array, extra = '') => {
     poner(archivo, datos);
-    items.push(`<item id="${id}" href="${archivo}" media-type="image/jpeg"${extra}/>`);
+    items.push(
+      `<item id="${id}" href="${archivo}" media-type="image/${archivo.endsWith('.png') ? 'png' : 'jpeg'}"${extra}/>`,
+    );
   };
   const lamina = (archivo: string, alt: string) =>
     `<figure><img src="${archivo}" alt="${alt}"/></figure>`;
@@ -249,7 +288,7 @@ export async function escribirEpub(
     agregarImagen('tapa', 'tapa.jpg', libro.tapa, ' properties="cover-image"');
     agregarPagina('tapax', 'tapa.xhtml', pagina('Portada', lamina('tapa.jpg', 'Portada'), idioma));
   }
-  imagenes.forEach((d, i) => agregarImagen(`i${i + 1}`, `img${i + 1}.jpg`, d));
+  imagenes.forEach((d, i) => agregarImagen(`i${i + 1}`, nombreImagen(i + 1, d), d));
   archivos.forEach((a, i) => agregarPagina(`c${i + 1}`, a.archivo, a.html));
   // el nombre no puede terminar en "tapa.jpg": epub.js reemplaza por texto y mezclaría las dos
   if (libro.contratapa) {

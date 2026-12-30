@@ -1,7 +1,9 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { abrirPdf, leerIndicePdf } from '../datos/formatos';
 import { VINETA, armarBloques, quitarEncabezados } from './bloques';
+import { bajarFalsosTitulos, corregirSignos } from './correcciones';
 import { DatosLibro, escribirEpub } from './epub';
+import { Formula, buscarFormulas, buscarGraficos, recortarFormulas } from './formulas';
 import { buscarIndice } from './indice';
 import { leerPagina } from './leer-pagina';
 import { PedidoOcr, alinear, emparejar, reconocer } from './reconocer';
@@ -15,6 +17,22 @@ export class NecesitaOcr extends Error {
   }
 }
 
+const deFormula = (
+  pagina: number,
+  { caja, texto, datos }: Formula & { datos: Uint8Array },
+  cuerpo: number,
+): { top: number; bloque: Bloque } => ({
+  top: caja.top,
+  bloque: {
+    tipo: 'img',
+    pagina,
+    tramos: [],
+    nivel: 0,
+    tam: 0,
+    imagen: datos,
+    formula: { ancho: (caja.x1 - caja.x0) / cuerpo, texto },
+  },
+});
 const area = (c: Caja) => (c.x1 - c.x0) * (c.bottom - c.top);
 
 export async function convertirPdf(
@@ -35,6 +53,7 @@ export async function convertirPdf(
       capitulos: 0,
       imagenes: 0,
       tablas: 0,
+      formulas: 0,
       notas: 0,
       encabezados: 0,
       cortados: 0,
@@ -78,6 +97,17 @@ export async function convertirPdf(
           return !(x >= t.x0 && x <= t.x1 && y >= t.top && y <= t.bottom);
         });
       }
+      const enTabla = (c: Caja) =>
+        tablas.some((t) => c.x0 < t.x1 && c.x1 > t.x0 && c.top < t.bottom && c.bottom > t.top);
+      const graficos = buscarGraficos(p, palabras, cuerpo).filter((g) => !enTabla(g));
+      for (const g of graficos)
+        palabras = palabras.filter((w) => {
+          const [x, y] = [(w.x0 + w.x1) / 2, (w.top + w.bottom) / 2];
+          return !(x >= g.x0 && x <= g.x1 && y >= g.top && y <= g.bottom);
+        });
+      const formulas = await recortarFormulas(pagina, buscarFormulas(palabras, p.ancho, cuerpo));
+      const usadas = new Set(formulas.flatMap((f) => f.palabras!));
+      palabras = palabras.filter((w) => !usadas.has(w));
       const { lineas, columnas } = ordenarPagina(palabras, n, p.ancho, cuerpo);
       informe.paginasColumnas += +columnas;
       altos.push(p.alto);
@@ -91,9 +121,10 @@ export async function convertirPdf(
       const utiles = imagenes.filter(
         (i) => (soloImagen && n && informe.paginasImagen <= 20) || !grande(i),
       );
-      for (const { caja, datos: imagen } of await recortar(pagina, utiles)) {
+      for (const { caja, datos: imagen } of await recortar(pagina, [...utiles, ...graficos])) {
         extras[n].push({ top: caja.top, bloque: { ...vacio, tipo: 'img', imagen } });
       }
+      for (const f of formulas) extras[n].push(deFormula(n, f, cuerpo));
       pagina.cleanup();
       if (!ocr) progreso((n + 1) / doc.numPages);
       // deja respirar a la pantalla entre páginas
@@ -130,6 +161,7 @@ export async function convertirPdf(
           }
           continue;
         }
+        for (const f of p.formulas) extras[n].push(deFormula(n, f, cuerpo));
         for (const { caja, datos: imagen } of n ? p.fotos : []) {
           const bloque: Bloque = { tipo: 'img', pagina: n, tramos: [], nivel: 0, tam: 0, imagen };
           extras[n].push({ top: caja.top, bloque });
@@ -139,7 +171,9 @@ export async function convertirPdf(
         paginas[n] = lineas;
         total += letras;
       }
-      alinear(sinLeer.map((n) => paginas[n]));
+      const leidasEnOrden = sinLeer.map((n) => paginas[n]);
+      alinear(leidasEnOrden);
+      bajarFalsosTitulos(leidasEnOrden, cuerpo);
     } else if (
       informe.paginasImagen > 0.5 * doc.numPages ||
       (total < 50 * doc.numPages && informe.paginasImagen)
@@ -158,7 +192,9 @@ export async function convertirPdf(
     const impreso = marcadores.length < 2 ? buscarIndice(paginas) : null;
     for (const n of impreso?.hojas ?? []) paginas[n] = [];
     const bloques = armarBloques(paginas, extras, cuerpo, impreso?.marcadores ?? marcadores);
-    informe.imagenes = bloques.filter((b) => b.tipo === 'img').length;
+    if (ocr?.idioma === 'spa' && informe.tipo === 'ocr') corregirSignos(bloques);
+    informe.formulas = bloques.filter((b) => b.formula).length;
+    informe.imagenes = bloques.filter((b) => b.tipo === 'img').length - informe.formulas;
     informe.tablas = bloques.filter((b) => b.tipo === 'tabla').length;
     informe.palabras = bloques.reduce((n, b) => n + (textoDe(b).match(/\S+/g)?.length ?? 0), 0);
     if (!informe.palabras) throw new Error('No se encontró texto');
@@ -232,7 +268,7 @@ async function enJpg(libro: DatosLibro): Promise<DatosLibro> {
 
 export function evaluar(bloques: Bloque[], i: Informe): void {
   const parrafos = bloques
-    .filter((b) => b.tipo === 'p')
+    .filter((b) => b.tipo === 'p' && !b.sigue)
     .map((b) => textoDe(b).trim())
     .filter((t) => t.length > 30 && !VINETA.test(t));
   // un párrafo que arranca en minúscula casi siempre es un corte mal hecho
@@ -251,6 +287,8 @@ export function evaluar(bloques: Bloque[], i: Informe): void {
       `${cuantas(i.paginasColumnas, 'página', 'páginas')} a dos columnas: revisá el orden.`,
     );
   if (i.tablas) i.avisos.push(`${cuantas(i.tablas, 'tabla', 'tablas')}: revisá las celdas.`);
+  if (i.formulas)
+    i.avisos.push(`${cuantas(i.formulas, 'fórmula quedó', 'fórmulas quedaron')} como imagen.`);
   if (i.paginasImagen)
     i.avisos.push(`${cuantas(i.paginasImagen, 'página quedó', 'páginas quedaron')} como imagen.`);
   if (i.tipo === 'ocr')

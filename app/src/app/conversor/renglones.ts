@@ -50,7 +50,8 @@ export function armarPalabras(caracteres: Caracter[]): Palabra[] {
         c.x0 - actual.x1 <= 0.15 * c.tam &&
         Math.abs(actual.tam - c.tam) < 0.3 &&
         actual.negrita === c.negrita &&
-        actual.cursiva === c.cursiva;
+        actual.cursiva === c.cursiva &&
+        !actual.mate === !c.mate;
       if (actual && sigue) {
         actual.texto += c.texto;
         actual.x1 = Math.max(actual.x1, c.x1);
@@ -90,6 +91,10 @@ export function armarLineas(palabras: Palabra[], pagina: number, cuerpo: number)
     const tramos: Tramo[] = [];
     ws.forEach((w, i) => {
       const sup = w.tam < tam * 0.8 && w.bottom < base - 0.05 * tam && w.texto.length <= 6;
+      const vecina = ws[i - 1];
+      // "x²": al lado de una letra de fórmula es un exponente, no una nota
+      const mate = !!(w.mate || vecina?.mate);
+      const sub = mate && w.tam < tam * 0.8 && w.bottom > base + 0.04 * tam && !sup;
       const espacio = i && w.x0 - ws[i - 1].x1 > 0.12 * tam ? ' ' : '';
       const ultimo = tramos.at(-1);
       const texto = sinLigaduras(w.texto);
@@ -97,12 +102,20 @@ export function armarLineas(palabras: Palabra[], pagina: number, cuerpo: number)
         ultimo &&
         ultimo.negrita === w.negrita &&
         ultimo.cursiva === w.cursiva &&
-        ultimo.sup === sup
+        ultimo.sup === sup &&
+        !ultimo.sub === !sub
       ) {
         ultimo.texto += espacio + texto;
       } else {
         if (ultimo) ultimo.texto += espacio;
-        tramos.push({ texto, negrita: w.negrita, cursiva: w.cursiva, sup });
+        tramos.push({
+          texto,
+          negrita: w.negrita,
+          cursiva: w.cursiva,
+          sup,
+          ...(sub && { sub }),
+          ...(sup && mate && { mate }),
+        });
       }
     });
     return {

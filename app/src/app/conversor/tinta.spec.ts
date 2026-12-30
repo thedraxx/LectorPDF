@@ -1,4 +1,13 @@
-import { Hoja, buscarAlzado, buscarFotos, buscarGuias, enGrises } from './tinta';
+import {
+  Hoja,
+  buscarAlzado,
+  buscarFotos,
+  buscarGuias,
+  buscarRaya,
+  empiezaConRaya,
+  enGrises,
+  tintaEn,
+} from './tinta';
 
 function hoja(ancho: number, alto: number, ...tinta: [number, number, number, number][]): Hoja {
   const grises = new Uint8Array(ancho * alto).fill(240);
@@ -45,5 +54,25 @@ describe('tinta', () => {
     expect(resto).toEqual([]);
     expect(g.x0).toBeGreaterThan(80);
     expect(g.x1).toBeLessThan(300);
+  });
+
+  it('encuentra la raya de diálogo, no una letra ni un subrayado', () => {
+    // base en 70, renglón de 40
+    expect(buscarRaya(hoja(200, 100, [20, 56, 28, 4]), 54, 70, 40)).toBe(20);
+    expect(buscarRaya(hoja(200, 100, [20, 45, 20, 25]), 54, 70, 40)).toBeNull();
+    expect(buscarRaya(hoja(200, 100, [20, 71, 28, 3]), 54, 70, 40)).toBeNull();
+  });
+
+  it('encuentra la raya que quedó dentro de la palabra', () => {
+    const letra: [number, number, number, number] = [52, 40, 20, 30];
+    expect(empiezaConRaya(hoja(200, 100, [20, 56, 28, 4], letra), 20, 70, 40)).toBe(true);
+    expect(empiezaConRaya(hoja(200, 100, letra), 52, 70, 40)).toBe(false);
+  });
+
+  it('ajusta un recorte a su tinta', () => {
+    const h = hoja(200, 100, [60, 40, 30, 20], [5, 5, 1, 1]);
+    const zona = { x0: 0, x1: 200, top: 0, bottom: 100 };
+    expect(tintaEn(h, zona, 2)).toEqual({ x0: 58, x1: 91, top: 38, bottom: 61 });
+    expect(tintaEn(hoja(200, 100), zona, 2)).toBeNull();
   });
 });

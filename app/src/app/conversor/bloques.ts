@@ -4,8 +4,14 @@ import { Bloque, EntradaMarcador, Linea, Tramo, textoDe } from './tipos';
 const FIN_ORACION = /[.!?…:;][\])"»”’']*\d{0,3}$/;
 export const VINETA = /^([•·▪◦‣∙]|[-–]\s|\(?\d{1,3}[.)]\s|[a-z]\)\s)/;
 export const NOTA = /^\s*(\[\d{1,4}\]|\d{1,3})(?:[.)](?=\s)|(?=\s|$))/;
+/** El número con que empieza una nota. LaTeX lo pega a la primera palabra: "¹Lo demostró". */
+export function marcaDe(b: { tramos: Tramo[] }): string | undefined {
+  const [t] = b.tramos;
+  const sola = t?.sup && /^\s*(\[\d{1,4}\]|\d{1,3})\s*$/.exec(t.texto);
+  return sola ? sola[1] : NOTA.exec(textoDe(b))?.[1];
+}
 const TITULO =
-  /^(cap[ií]tulo|parte|pr[oó]logo|ep[ií]logo|introducci[oó]n|ap[eé]ndice|prefacio|chapter|part|prologue|epilogue|introduction|appendix|preface)(\s+[\wáéíóú]+)?\s*[.:—-]?\s*.{0,60}$/i;
+  /^(cap[ií]tulo|parte|pr[oó]logo|ep[ií]logo|introducci[oó]n|ap[eé]ndice|prefacio|chapter|part|prologue|epilogue|introduction|appendix|preface|notas|notes|glosario|glossary|bibliograf[ií]a|bibliography|agradecimientos)(\s+[\wáéíóú]+)?\s*[.:—-]?\s*.{0,60}$/i;
 
 export const normal = (t: string) =>
   t
@@ -113,13 +119,14 @@ function cortaParrafo(a: Linea, b: Linea, interlinea: number): boolean {
   const [ta, tb] = [textoDe(a).trim(), textoDe(b).trim()];
   if (Math.abs(a.tam - b.tam) > 0.1 * Math.max(a.tam, b.tam) || VINETA.test(tb)) return true;
   const fin = FIN_ORACION.test(ta);
-  if (b.tramos[0].sup && NOTA.test(tb) && (fin || /(<<|↩)$/.test(ta))) return true;
+  if (b.tramos[0].sup && marcaDe(b) && (fin || /(<<|↩)$/.test(ta))) return true;
   const sangria = b.x0 - b.margen > 0.7 * b.tam;
   const sangriaA = a.x0 - a.margen > 0.7 * a.tam;
   const corta = a.x1 < a.derecha - 0.1 * (a.derecha - a.margen);
   if (a.pagina === b.pagina && a.banda === b.banda && a.columna === b.columna) {
     if (b.top - a.top > interlinea * 1.4) return true;
-    if (sangria && !(sangriaA && Math.abs(a.x0 - b.x0) < 2)) return true;
+    // en una lista los renglones que siguen van corridos: la frase no terminó y llegaba al borde
+    if (sangria && !(sangriaA && Math.abs(a.x0 - b.x0) < 2)) return fin || corta;
     if (sangria && sangriaA && fin && (corta || /^[—–]/.test(tb))) return true;
     return fin && corta;
   }
@@ -143,7 +150,12 @@ function unir(tramos: Tramo[], nuevos: Tramo[], vocabulario: Map<string, number>
   }
   const previos = tramos.slice(0, -1);
   const [n, ...resto] = nuevos;
-  if (ultimo.negrita === n.negrita && ultimo.cursiva === n.cursiva && ultimo.sup === n.sup) {
+  if (
+    ultimo.negrita === n.negrita &&
+    ultimo.cursiva === n.cursiva &&
+    ultimo.sup === n.sup &&
+    !ultimo.sub === !n.sub
+  ) {
     return [...previos, { ...ultimo, texto: texto + separador + n.texto }, ...resto];
   }
   return [...previos, { ...ultimo, texto: texto + separador }, ...nuevos];
@@ -161,7 +173,7 @@ export function separarPies(paginas: Linea[][], cuerpo: number): Linea[] {
     // una hoja entera en letra chica es un apéndice, no un pie
     if (!i || i === ls.length) return;
     const grupo = ls.slice(i);
-    const primera = grupo.findIndex((l) => NOTA.test(textoDe(l)) || /^\s*[*†]/.test(textoDe(l)));
+    const primera = grupo.findIndex((l) => marcaDe(l) || /^\s*[*†]/.test(textoDe(l)));
     const sigue = pies.at(-1)?.pagina === n - 1 && /^\p{Ll}/u.test(textoDe(grupo[0]).trim());
     if (primera !== 0 && !sigue) return;
     pies.push(...grupo);
@@ -176,7 +188,7 @@ function armarPies(lineas: Linea[], vocabulario: Map<string, number>): Bloque[] 
   let pagina = -1;
   for (const l of lineas) {
     const t = textoDe(l);
-    const marca = NOTA.exec(t)?.[1];
+    const marca = marcaDe(l);
     const n = Number(marca?.replace(/\D/g, ''));
     // "20 años después" al empezar un renglón no es otra nota
     const nueva =
@@ -256,6 +268,14 @@ export function armarBloques(
       cerrar();
       soltar(pagina, Infinity);
     }
+    // una fórmula corta la frase en su lugar, aunque el párrafo siga después
+    const primera = pendientes[l.pagina]?.[0];
+    let trasFormula = !!bloques.at(-1)?.formula && !actual;
+    if (primera?.bloque.formula && primera.top <= l.top) {
+      cerrar();
+      soltar(l.pagina, l.top);
+      trasFormula = !!bloques.at(-1)?.formula;
+    }
     const abierto = actual as Bloque | null;
     if (esTitulo(l, cuerpo, previa, lineas[i + 1])) {
       const sigue =
@@ -273,6 +293,7 @@ export function armarBloques(
       cerrar();
       soltar(l.pagina, l.top);
       actual = nuevo('p', l);
+      if (trasFormula && l.x0 - l.margen < 0.7 * l.tam) actual.sigue = true;
     } else abierto.tramos = unir(abierto.tramos, l.tramos, vocabulario);
     previa = l;
   });
@@ -286,6 +307,9 @@ export function armarBloques(
   }
   return bloques;
 }
+
+const NUMERO_DE_CAPITULO =
+  /^(cap[ií]tulo|lecci[oó]n|unidad|tema|chapter|lesson|unit)\s+([\divxlc]+|\p{L}{3,12})[.:]?$/iu;
 
 /** Primero mandan los marcadores del PDF; si no hay, el tamaño de la letra. */
 function asignarNiveles(bloques: Bloque[], marcadores: EntradaMarcador[]): void {
@@ -320,5 +344,14 @@ function asignarNiveles(bloques: Bloque[], marcadores: EntradaMarcador[]): void 
         ? fondo + 2
         : tams.indexOf(Math.round(b.tam)) + 1;
     b.nivel = Math.min(6, nivel);
+  }
+  // "Capítulo 1" y abajo, más grande, su nombre: es un solo título
+  for (let i = bloques.length - 2; i >= 0; i--) {
+    const [a, b] = [bloques[i], bloques[i + 1]];
+    if (a.tipo !== 'h' || b.tipo !== 'h' || a.pagina !== b.pagina || a.nivel < b.nivel) continue;
+    if (!NUMERO_DE_CAPITULO.test(textoDe(a).trim())) continue;
+    const fin = a.tramos[a.tramos.length - 1];
+    fin.texto = fin.texto.trimEnd().replace(/[.:]?$/, '. ');
+    bloques.splice(i, 2, { ...b, tramos: [...a.tramos, ...b.tramos] });
   }
 }

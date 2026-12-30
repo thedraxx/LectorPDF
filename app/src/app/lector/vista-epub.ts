@@ -341,6 +341,10 @@ export class VistaEpub implements Vista {
             'max-height': '85vh !important',
             'object-fit': 'contain',
           },
+          // las fórmulas son tinta negra sobre blanco: de noche se dan vuelta
+          ...(nombre === 'oscuro' && {
+            'figure.f img': { filter: 'invert(1)', 'mix-blend-mode': 'screen' },
+          }),
         });
       }
       vista.themes.select(this.preferencias.tema());

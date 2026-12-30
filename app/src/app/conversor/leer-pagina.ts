@@ -1,5 +1,6 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
-import { Caja, Caracter, PaginaLeida } from './tipos';
+import { FUENTE_MATE, SIGNO_MATE } from './formulas';
+import { Caja, Caracter, Dibujo, PaginaLeida } from './tipos';
 
 type Matriz = [number, number, number, number, number, number];
 type Glifo = { unicode: string; width: number; isSpace: boolean } | number | null;
@@ -47,6 +48,7 @@ export async function leerPagina(
   const caracteres: Caracter[] = [];
   const imagenes: Caja[] = [];
   const trazos: Caja[] = [];
+  const dibujos: Dibujo[] = [];
 
   let e = {
     ctm: vista.transform as Matriz,
@@ -74,6 +76,7 @@ export async function leerPagina(
       negrita: !!f.bold || /bold|black|heavy/.test(nombre),
       cursiva: !!f.italic || /italic|oblique|cursiva/.test(nombre),
     };
+    const mate = FUENTE_MATE.test(nombre);
     const m = por(e.ctm, tm);
     // el texto girado o al margen no forma parte de la lectura
     const derecho = m[0] > 0 && m[3] < 0 === e.tam > 0 && Math.abs(m[1]) < 0.01 * Math.abs(m[0]);
@@ -88,7 +91,8 @@ export async function leerPagina(
       if (derecho && g.unicode) {
         const [x0, base] = punto(m, x, y + e.alza);
         const tam = Math.abs(m[3] * e.tam);
-        const bottom = base - (f.descent || -0.22) * tam;
+        // las fuentes de matemática declaran alturas raras, que separan un "∈" de su renglón
+        const bottom = base - (mate ? -0.22 : f.descent || -0.22) * tam;
         caracteres.push({
           texto: g.unicode,
           x0,
@@ -97,6 +101,7 @@ export async function leerPagina(
           bottom,
           tam,
           ...estilo,
+          mate: mate || SIGNO_MATE.test(g.unicode),
         });
       }
       x += w + (e.letra + (g.isSpace ? e.palabra : 0)) * e.escala;
@@ -166,10 +171,39 @@ export async function leerPagina(
         break;
       case OPS['constructPath']:
         trazos.push(...rectas(a[1]?.[0] as ArrayLike<number> | null, e.ctm));
+        // los que terminan así solo recortan: no se ven
+        if ((a[0] as number) !== OPS['endPath']) {
+          const d = medir(a[1]?.[0] as ArrayLike<number> | null, e.ctm);
+          if (d) dibujos.push(d);
+        }
         break;
     }
   }
-  return { ancho: vista.width, alto: vista.height, caracteres, imagenes, trazos };
+  return { ancho: vista.width, alto: vista.height, caracteres, imagenes, trazos, dibujos };
+}
+
+function medir(d: ArrayLike<number> | null, m: Matriz): Dibujo | null {
+  if (!d) return null;
+  const c = { x0: Infinity, x1: -Infinity, top: Infinity, bottom: -Infinity, libre: false };
+  let previo = [0, 0];
+  const pasar = (x: number, y: number, linea: boolean) => {
+    const p = punto(m, x, y);
+    c.x0 = Math.min(c.x0, p[0]);
+    c.x1 = Math.max(c.x1, p[0]);
+    c.top = Math.min(c.top, p[1]);
+    c.bottom = Math.max(c.bottom, p[1]);
+    if (linea && Math.abs(p[0] - previo[0]) > 2 && Math.abs(p[1] - previo[1]) > 2) c.libre = true;
+    previo = p;
+  };
+  for (let i = 0; i < d.length;) {
+    const op = d[i++];
+    if (op === 0 || op === 1) pasar(d[i++], d[i++], op === 1);
+    else if (op === 2 || op === 3) {
+      c.libre = true;
+      for (let k = op === 2 ? 3 : 2; k; k--) pasar(d[i++], d[i++], false);
+    } else if (op !== 4) break;
+  }
+  return c.x1 >= c.x0 ? c : null;
 }
 
 /** Segmentos horizontales y verticales de un trazo. Los valores son: instrucción y coordenadas. */
