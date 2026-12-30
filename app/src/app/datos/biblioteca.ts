@@ -456,5 +456,8 @@ function motivo(e: unknown): string {
   const nombre = (e as Error | undefined)?.name;
   if (nombre === 'PasswordException') return 'tiene contraseña y todavía no se puede abrir.';
   if (nombre === 'QuotaExceededError') return 'no entra: falta espacio en el navegador.';
+  // sin nombre conocido puede ser el navegador y no el libro
+  if (nombre === 'UnknownError' || nombre === 'InvalidStateError' || !nombre)
+    return 'no se pudo guardar en este navegador. Probá fuera del modo privado.';
   return 'no se pudo leer. Puede que el archivo esté dañado.';
 }

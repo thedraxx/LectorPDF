@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { marcosMudos, sinScripts } from './aislar';
 import type { Book, Contents, Location, NavItem, Rendition } from 'epubjs';
 import { animar, fin } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
@@ -320,13 +321,15 @@ export class VistaEpub implements Vista {
       this.epub = epub;
       this.indice.set(aplanar(epub.navigation?.toc ?? []));
 
-      // epub.js abre cada capítulo en un iframe sin permiso para ejecutar scripts
+      // los libros no ejecutan nada: ni en el marco aislado ni donde hay que abrirlo un poco
+      epub.spine.hooks.content.register((doc: Document) => sinScripts(doc));
       const vista = epub.renderTo(this.marco().nativeElement, {
         width: '100%',
         height: '100%',
         flow: 'paginated',
         spread: 'auto',
         minSpreadWidth: 900,
+        allowScriptedContent: marcosMudos(),
       });
       for (const [nombre, c] of Object.entries(TEMAS)) {
         vista.themes.register(nombre, {

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { DBSchema, IDBPDatabase, openDB } from 'idb';
 import { Autor } from './autores';
+import { desempacar, empacar } from './caras';
 import { Libro } from './libro';
 
 interface Esquema extends DBSchema {
@@ -30,11 +31,19 @@ export class BaseLocal {
     },
   });
 
+  private readonly guardaBlobs = this.db.then(aceptaBlobs);
+
+  /** Hay que llamarla antes de abrir la transacción: esperar otra cosa adentro la cierra. */
+  private async listo<T extends Partial<Libro>>(l: T): Promise<T> {
+    return (await this.guardaBlobs) ? l : empacar(l);
+  }
+
   async listar(): Promise<Libro[]> {
-    return (await this.db).getAll('libros');
+    return (await (await this.db).getAll('libros')).map(desempacar);
   }
 
   async guardar(libro: Libro, archivo: ArrayBuffer): Promise<void> {
+    libro = await this.listo(libro);
     const tx = (await this.db).transaction(['libros', 'archivos'], 'readwrite');
     await Promise.all([
       tx.objectStore('libros').put(libro, libro.id),
@@ -45,22 +54,26 @@ export class BaseLocal {
 
   /** Lee y escribe en la misma transacción para no pisar cambios de otra pestaña. */
   async actualizar(id: string, cambios: Partial<Libro>): Promise<Libro | undefined> {
+    cambios = await this.listo(cambios);
     const tx = (await this.db).transaction('libros', 'readwrite');
     const actual = await tx.store.get(id);
     const nuevo = actual && { ...actual, ...cambios };
     if (nuevo) await tx.store.put(nuevo, id);
     await tx.done;
-    return nuevo;
+    return nuevo && desempacar(nuevo);
   }
 
-  /** Como `actualizar`, pero a partir de lo que hay guardado en ese momento. */
-  async cambiar(id: string, cambio: (l: Libro) => Partial<Libro>): Promise<Libro | undefined> {
+  /** Como `actualizar`, pero a partir de lo que hay en ese momento. No sirve para las imágenes. */
+  async cambiar(
+    id: string,
+    cambio: (l: Libro) => Pick<Libro, 'subrayados'>,
+  ): Promise<Libro | undefined> {
     const tx = (await this.db).transaction('libros', 'readwrite');
     const actual = await tx.store.get(id);
     const nuevo = actual && { ...actual, ...cambio(actual) };
     if (nuevo) await tx.store.put(nuevo, id);
     await tx.done;
-    return nuevo;
+    return nuevo && desempacar(nuevo);
   }
 
   async sumarTiempo(dia: string, segundos: number): Promise<void> {
@@ -77,20 +90,24 @@ export class BaseLocal {
 
   /** Un libro en papel no tiene archivo: se guarda solo la ficha. */
   async guardarFicha(libro: Libro): Promise<void> {
-    await (await this.db).put('libros', libro, libro.id);
+    await (await this.db).put('libros', await this.listo(libro), libro.id);
   }
 
   /** Todo o nada: una importación a medias no se podría deshacer. */
   async guardarFichas(libros: Libro[]): Promise<void> {
+    libros = await Promise.all(libros.map((l) => this.listo(l)));
     const tx = (await this.db).transaction('libros', 'readwrite');
     await Promise.all([...libros.map((l) => tx.store.put(l, l.id)), tx.done]);
   }
 
   /** Cambios chicos en muchos libros, todos juntos. Devuelve cómo quedaron. */
   async actualizarVarios(cambios: ReadonlyMap<string, Partial<Libro>>): Promise<Libro[]> {
+    const listas = await Promise.all(
+      [...cambios].map(async ([id, c]) => [id, await this.listo(c)] as const),
+    );
     const tx = (await this.db).transaction('libros', 'readwrite');
     const listos: Libro[] = [];
-    for (const [id, cambio] of cambios) {
+    for (const [id, cambio] of listas) {
       const actual = await tx.store.get(id);
       if (!actual) continue;
       const nuevo = { ...actual, ...cambio };
@@ -98,7 +115,7 @@ export class BaseLocal {
       listos.push(nuevo);
     }
     await tx.done;
-    return listos;
+    return listos.map(desempacar);
   }
 
   async quitarFichas(ids: string[]): Promise<void> {
@@ -133,12 +150,14 @@ export class BaseLocal {
 
   /** Reemplaza dos libros por uno. Los archivos de los dos se conservan. */
   async unir(libro: Libro, sobra: string): Promise<void> {
+    libro = await this.listo(libro);
     const tx = (await this.db).transaction('libros', 'readwrite');
     await Promise.all([tx.store.put(libro, libro.id), tx.store.delete(sobra), tx.done]);
   }
 
   /** Guarda un libro de una copia de seguridad junto con sus archivos. */
   async traer(libro: Libro, archivos: [string, ArrayBuffer][]): Promise<void> {
+    libro = await this.listo(libro);
     const tx = (await this.db).transaction(['libros', 'archivos'], 'readwrite');
     await Promise.all([
       tx.objectStore('libros').put(libro, libro.id),
@@ -165,5 +184,24 @@ export class BaseLocal {
       ...(epub ? [tx.objectStore('archivos').delete(epub)] : []),
       tx.done,
     ]);
+  }
+}
+
+/** Intenta guardar uno y se arrepiente. */
+async function aceptaBlobs(db: IDBPDatabase<Esquema>): Promise<boolean> {
+  const tx = db.transaction('libros', 'readwrite');
+  const fin = tx.done.catch(() => undefined);
+  try {
+    await tx.store.put({ tapa: new Blob(['x']) } as Libro, 'prueba');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try {
+      tx.abort();
+    } catch {
+      // ya la había cerrado el error
+    }
+    await fin;
   }
 }

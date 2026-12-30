@@ -48,11 +48,10 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
     .titulo {
       writing-mode: vertical-rl;
       max-height: 100%;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
       font: 700 0.85rem/1.15 var(--titulos);
+      /* dos renglones. Safari no sabe recortar con line-clamp un texto vertical */
+      max-width: 2.3em;
+      overflow: hidden;
     }
     .cinta {
       position: absolute;
@@ -76,7 +75,9 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
     }
     :host(.acostado) .titulo {
       writing-mode: horizontal-tb;
-      -webkit-line-clamp: 1;
+      max-width: 100%;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     /* las fotos se guardan en proporción 1:6 */
     :host(.con-foto) {
