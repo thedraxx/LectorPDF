@@ -2,6 +2,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { abrirPdf, leerIndicePdf } from '../datos/formatos';
 import { VINETA, armarBloques, quitarEncabezados } from './bloques';
 import { DatosLibro, escribirEpub } from './epub';
+import { buscarIndice } from './indice';
 import { leerPagina } from './leer-pagina';
 import { PedidoOcr, alinear, emparejar, reconocer } from './reconocer';
 import { armarPalabras, buscarTablas, moda, ordenarPagina } from './renglones';
@@ -129,6 +130,10 @@ export async function convertirPdf(
           }
           continue;
         }
+        for (const { caja, datos: imagen } of n ? p.fotos : []) {
+          const bloque: Bloque = { tipo: 'img', pagina: n, tramos: [], nivel: 0, tam: 0, imagen };
+          extras[n].push({ top: caja.top, bloque });
+        }
         const { lineas, columnas } = ordenarPagina(p.palabras, n, p.ancho, cuerpo);
         informe.paginasColumnas += +columnas;
         paginas[n] = lineas;
@@ -144,12 +149,15 @@ export async function convertirPdf(
     if (conOcr > 0.5 * doc.numPages) informe.tipo = 'ocr';
     informe.rotos = total ? (100 * rotos) / total : 0;
     informe.encabezados = quitarEncabezados(paginas, altos, cuerpo);
-    const indice = (await leerIndicePdf(doc).catch(() => [])).map((e) => ({
+    const marcadores = (await leerIndicePdf(doc).catch(() => [])).map((e) => ({
       nivel: e.nivel,
       titulo: e.titulo,
       pagina: Number(e.destino) - 1,
     }));
-    const bloques = armarBloques(paginas, extras, cuerpo, indice);
+    // sin marcadores, sirve la página del índice; el EPUB arma el suyo, con enlaces
+    const impreso = marcadores.length < 2 ? buscarIndice(paginas) : null;
+    for (const n of impreso?.hojas ?? []) paginas[n] = [];
+    const bloques = armarBloques(paginas, extras, cuerpo, impreso?.marcadores ?? marcadores);
     informe.imagenes = bloques.filter((b) => b.tipo === 'img').length;
     informe.tablas = bloques.filter((b) => b.tipo === 'tabla').length;
     informe.palabras = bloques.reduce((n, b) => n + (textoDe(b).match(/\S+/g)?.length ?? 0), 0);

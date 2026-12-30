@@ -67,28 +67,65 @@ export function nivelDeCorte(bloques: Bloque[]): number {
 const nombreCap = (i: number) => `cap${String(i + 1).padStart(3, '0')}.xhtml`;
 const esRef = (t: Tramo) => t.sup && /^(\[\d{1,4}\]|\d{1,3})$/.test(t.texto.trim());
 
-/** Une cada llamada con su nota, solo cuando hay una de cada una. */
+interface Enlace {
+  id: number;
+  marca: string;
+  archivoNota: string;
+  archivoRef: string;
+}
+
+/** Une cada llamada con su nota. La numeración puede empezar de nuevo en cada hoja o capítulo. */
 function buscarNotas(capitulos: Bloque[][]) {
-  const refs = new Map<string, string[]>();
-  const notas = new Map<string, { bloque: Bloque; archivo: string }[]>();
-  capitulos.forEach((cap, i) => {
-    for (const b of cap) {
+  interface Punta {
+    b: Bloque;
+    t?: Tramo;
+    pagina: number;
+    cap: number;
+  }
+  const [refs, notas] = [new Map<string, Punta[]>(), new Map<string, Punta[]>()];
+  const anotar = (m: Map<string, Punta[]>, marca: string, p: Punta) => {
+    const k = marca.replace(/\D/g, '');
+    m.set(k, [...(m.get(k) ?? []), p]);
+  };
+  capitulos.forEach((bloques, cap) => {
+    for (const b of bloques) {
       if (b.tipo !== 'p') continue;
       const marca = NOTA.exec(textoDe(b))?.[1];
-      const esNota = !!marca && (b.tramos[0].sup || marca.startsWith('['));
-      if (esNota)
-        notas.set(marca, [...(notas.get(marca) ?? []), { bloque: b, archivo: nombreCap(i) }]);
-      for (const t of b.tramos.slice(esNota ? 1 : 0)) {
-        const k = t.texto.trim();
-        if (esRef(t)) refs.set(k, [...(refs.get(k) ?? []), nombreCap(i)]);
-      }
+      const esNota = !!marca && (b.pie || b.tramos[0].sup || marca.startsWith('['));
+      if (esNota) anotar(notas, marca, { b, pagina: b.pagina, cap });
+      for (const t of b.tramos.slice(esNota ? 1 : 0))
+        if (esRef(t)) anotar(refs, t.texto, { b, t, pagina: t.pagina ?? b.pagina, cap });
     }
   });
-  return new Map(
-    [...notas]
-      .filter(([k, v]) => v.length === 1 && refs.get(k)?.length === 1)
-      .map(([k, [n]]) => [k, { ...n, origen: refs.get(k)![0] }]),
-  );
+  const porNota = new Map<Bloque, Enlace>();
+  const porRef = new Map<Tramo, Enlace>();
+  const unir = (marca: string, n: Punta, r: Punta) => {
+    const enlace = {
+      id: porNota.size + 1,
+      marca,
+      archivoNota: nombreCap(n.cap),
+      archivoRef: nombreCap(r.cap),
+    };
+    porNota.set(n.b, enlace);
+    porRef.set(r.t!, enlace);
+  };
+  for (const [marca, ns] of notas) {
+    const libres = () => (refs.get(marca) ?? []).filter((r) => !porRef.has(r.t!));
+    const sueltas = () => ns.filter((n) => !porNota.has(n.b));
+    for (const n of sueltas()) {
+      const r = n.b.pie ? libres().filter((x) => x.pagina === n.pagina) : [];
+      if (r.length === 1) unir(marca, n, r[0]);
+    }
+    for (const n of sueltas()) {
+      const r = libres().filter((x) => x.cap === n.cap);
+      if (r.length === 1 && sueltas().filter((x) => x.cap === n.cap).length === 1)
+        unir(marca, n, r[0]);
+    }
+    // notas al final del libro: la primera "1" es del primer capítulo que tiene una
+    const [a, b] = [sueltas(), libres()];
+    if (a.length === b.length) a.forEach((n, i) => unir(marca, n, b[i]));
+  }
+  return { porNota, porRef };
 }
 type Notas = ReturnType<typeof buscarNotas>;
 
@@ -98,11 +135,10 @@ function aHtml(tramos: Tramo[], notas?: Notas): string {
       let h = escapar(t.texto);
       if (!h.trim()) return h;
       const marca = t.texto.trim();
-      const nota = esRef(t) && notas?.get(marca);
+      const nota = notas?.porRef.get(t);
       if (nota) {
-        const n = marca.replace(/\D/g, '');
         const [, antes, , despues] = /^(\s*)(.*?)(\s*)$/s.exec(h)!;
-        return `${antes}<a epub:type="noteref" id="r${n}" href="${nota.archivo}#n${n}"><sup>${escapar(marca)}</sup></a>${despues}`;
+        return `${antes}<a epub:type="noteref" id="r${nota.id}" href="${nota.archivoNota}#n${nota.id}"><sup>${escapar(marca)}</sup></a>${despues}`;
       }
       if (t.sup) h = `<sup>${h}</sup>`;
       if (t.cursiva) h = `<em>${h}</em>`;
@@ -138,6 +174,10 @@ export async function escribirEpub(
     if (b.tipo === 'h' && b.nivel <= corte && cap.length && !siguePortadilla) capitulos.push([b]);
     else cap.push(b);
   }
+  // las notas al pie van al final de su capítulo: no hay hojas donde apoyarlas
+  capitulos.forEach((cap, i) => {
+    capitulos[i] = [...cap.filter((b) => !b.pie), ...cap.filter((b) => b.pie)];
+  });
   const notas = buscarNotas(capitulos);
   const imagenes: Uint8Array[] = [];
   const archivos = capitulos.map((cap, i) => {
@@ -158,14 +198,13 @@ export async function escribirEpub(
         return `<table><tbody>${filas.join('')}</tbody></table>`;
       }
       const marca = NOTA.exec(textoDe(b))?.[1];
-      const nota = marca && notas.get(marca);
-      if (nota && nota.bloque === b) {
-        const n = marca.replace(/\D/g, '');
+      const nota = notas.porNota.get(b);
+      if (marca && nota) {
         const resto = b.tramos.map((t) => ({ ...t }));
         resto[0].texto = resto[0].texto.replace(NOTA, '');
         const fin = resto[resto.length - 1];
         fin.texto = fin.texto.replace(/\s*(<<|↩)\s*$/, '');
-        return `<p class="n" id="n${n}"><a href="${nota.origen}#r${n}">${escapar(marca)}</a> ${aHtml(resto)}</p>`;
+        return `<p class="n" id="n${nota.id}"><a href="${nota.archivoRef}#r${nota.id}">${escapar(marca)}</a> ${aHtml(resto)}</p>`;
       }
       const clase = VINETA.test(textoDe(b))
         ? ' class="v"'
@@ -177,7 +216,7 @@ export async function escribirEpub(
     return { archivo: nombreCap(i), nombre, html: pagina(nombre, partes.join('\n'), idioma) };
   });
   informe.capitulos = capitulos.filter((c) => c.some((b) => b.tipo === 'h')).length;
-  informe.notas = notas.size;
+  informe.notas = notas.porNota.size;
 
   const uid = `urn:uuid:${crypto.randomUUID()}`;
   const zip = new Zip();

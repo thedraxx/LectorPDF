@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { armarBloques, quitarEncabezados } from './bloques';
 import { evaluar } from './convertir';
 import { escapar, escribirEpub, nivelDeCorte } from './epub';
+import { buscarIndice } from './indice';
 import { armarPalabras, buscarTablas, ordenarPagina } from './renglones';
 import { Bloque, Caracter, Informe, Linea, textoDe } from './tipos';
 
@@ -210,5 +211,93 @@ describe('conversor', () => {
     );
     expect(i.veredicto).toBe('malo');
     expect(i.avisos[0]).toContain('50%');
+  });
+
+  it('separa las notas al pie sin cortar el párrafo', () => {
+    const chica = { tam: 8 };
+    const hoja = (n: number, letras: Caracter[]) => lineasDe(letras, n);
+    const paginas = [
+      hoja(0, [
+        ...escribir('Un párrafo que empieza acá', 40, 100),
+        ...escribir('1', 171, 95, { tam: 5 }),
+        ...escribir('y sigue en la hoja que', 180, 100),
+        ...escribir('1', 40, 497, { tam: 4 }),
+        ...escribir('La nota va abajo', 46, 500, chica),
+        ...escribir('en dos renglones.', 40, 510, chica),
+      ]),
+      hoja(1, escribir('viene después, sin cortes.', 40, 100)),
+    ];
+    const bloques = armarBloques(paginas, [[], []], 10, []);
+    expect(bloques.map((b) => [textoDe(b), !!b.pie])).toEqual([
+      ['Un párrafo que empieza acá1 y sigue en la hoja que viene después, sin cortes.', false],
+      ['1 La nota va abajo en dos renglones.', true],
+    ]);
+  });
+
+  it('enlaza notas que vuelven a empezar en cada hoja', async () => {
+    const ref = (pagina: number) =>
+      p('', {
+        pagina,
+        tramos: [
+          { texto: `hoja ${pagina}`, negrita: false, cursiva: false, sup: false },
+          { texto: '1', negrita: false, cursiva: false, sup: true },
+        ],
+      });
+    const nota = (pagina: number) => p(`1 Nota de la ${pagina}`, { pagina, tam: 8, pie: true });
+    const informe = nuevoInforme();
+    const epub = await escribirEpub(
+      JSZip,
+      [ref(4), nota(4), ref(5), nota(5)],
+      { titulo: 'x', autor: '' },
+      10,
+      informe,
+    );
+    const html = await (
+      await JSZip.loadAsync(await epub.arrayBuffer())
+    )
+      .file('OEBPS/cap001.xhtml')!
+      .async('string');
+    expect(informe.notas).toBe(2);
+    expect(html).toMatch(/hoja 5<a[^>]*#n2"/);
+    expect(html).toMatch(/id="n2"><a href="cap001.xhtml#r2">1<\/a> Nota de la 5/);
+    // las notas quedan al final del capítulo
+    expect(html.indexOf('Nota de la 4')).toBeGreaterThan(html.indexOf('hoja 5'));
+  });
+
+  it('usa la página del índice para encontrar los capítulos', () => {
+    const titulos = ['La casa', 'El viaje largo', 'Los años', 'Epílogo'];
+    const paginas = [
+      lineasDe(
+        titulos.flatMap((t, i) => escribir(`${t} ...... ${i * 2 + 3}`, 40, 100 + i * 20)),
+        0,
+      ),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
+        lineasDe(
+          [
+            // un error de lectura no impide reconocerlo
+            ...escribir(n % 2 ? titulos[(n - 1) / 2].replace('viaje', 'viaja') : 'Más', 40, 60),
+            ...escribir('texto de la hoja', 40, 80),
+          ],
+          n,
+        ),
+      ),
+    ];
+    const r = buscarIndice(paginas)!;
+    expect(r.hojas).toEqual([0]);
+    expect(r.marcadores.map((m) => [m.titulo, m.pagina])).toEqual([
+      ['La casa', 1],
+      ['El viaja largo', 3],
+      ['Los años', 5],
+      ['Epílogo', 7],
+    ]);
+  });
+
+  it('no toma por índice una hoja cualquiera', () => {
+    const hoja = (n: number) =>
+      lineasDe(
+        [1, 2, 3, 4, 5].flatMap((i) => escribir(`dato número ${i} vale ${i * 7}`, 40, i * 20)),
+        n,
+      );
+    expect(buscarIndice([0, 1, 2, 3].map(hoja))).toBeNull();
   });
 });

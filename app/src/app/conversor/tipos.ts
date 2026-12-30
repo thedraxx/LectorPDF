@@ -20,6 +20,8 @@ export interface Estilo {
 
 export interface Tramo extends Estilo {
   texto: string;
+  /** Hoja de un número de nota: su párrafo puede haber empezado en la anterior. */
+  pagina?: number;
 }
 
 export interface Linea {
@@ -45,6 +47,8 @@ export interface Bloque {
   tam: number;
   imagen?: Uint8Array;
   filas?: string[][];
+  /** Nota al pie de su página. */
+  pie?: boolean;
 }
 
 export interface Caja {

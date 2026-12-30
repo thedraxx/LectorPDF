@@ -3,7 +3,7 @@ import { Bloque, EntradaMarcador, Linea, Tramo, textoDe } from './tipos';
 
 const FIN_ORACION = /[.!?…:;][\])"»”’']*\d{0,3}$/;
 export const VINETA = /^([•·▪◦‣∙]|[-–]\s|\(?\d{1,3}[.)]\s|[a-z]\)\s)/;
-export const NOTA = /^\s*(\[\d{1,4}\]|\d{1,3})(?=\s|$)/;
+export const NOTA = /^\s*(\[\d{1,4}\]|\d{1,3})(?:[.)](?=\s)|(?=\s|$))/;
 const TITULO =
   /^(cap[ií]tulo|parte|pr[oó]logo|ep[ií]logo|introducci[oó]n|ap[eé]ndice|prefacio|chapter|part|prologue|epilogue|introduction|appendix|preface)(\s+[\wáéíóú]+)?\s*[.:—-]?\s*.{0,60}$/i;
 
@@ -149,6 +149,50 @@ function unir(tramos: Tramo[], nuevos: Tramo[], vocabulario: Map<string, number>
   return [...previos, { ...ultimo, texto: texto + separador }, ...nuevos];
 }
 
+/**
+ * Aparta las notas al pie: letra más chica al final de la hoja, que empieza con un número. Así no
+ * cortan el párrafo que sigue en la hoja siguiente.
+ */
+export function separarPies(paginas: Linea[][], cuerpo: number): Linea[] {
+  const pies: Linea[] = [];
+  paginas.forEach((ls, n) => {
+    let i = ls.length;
+    while (i && ls[i - 1].tam < cuerpo * 0.93) i--;
+    // una hoja entera en letra chica es un apéndice, no un pie
+    if (!i || i === ls.length) return;
+    const grupo = ls.slice(i);
+    const primera = grupo.findIndex((l) => NOTA.test(textoDe(l)) || /^\s*[*†]/.test(textoDe(l)));
+    const sigue = pies.at(-1)?.pagina === n - 1 && /^\p{Ll}/u.test(textoDe(grupo[0]).trim());
+    if (primera !== 0 && !sigue) return;
+    pies.push(...grupo);
+    paginas[n] = ls.slice(0, i);
+  });
+  return pies;
+}
+
+function armarPies(lineas: Linea[], vocabulario: Map<string, number>): Bloque[] {
+  const bloques: Bloque[] = [];
+  let numero = 0;
+  let pagina = -1;
+  for (const l of lineas) {
+    const t = textoDe(l);
+    const marca = NOTA.exec(t)?.[1];
+    const n = Number(marca?.replace(/\D/g, ''));
+    // "20 años después" al empezar un renglón no es otra nota
+    const nueva =
+      /^\s*[*†]/.test(t) ||
+      (!!marca && (l.tramos[0].sup || marca[0] === '[' || n === numero + 1 || l.pagina !== pagina));
+    const ultimo = bloques.at(-1);
+    if (nueva || !ultimo) {
+      const tramos = l.tramos.map((x) => ({ ...x }));
+      bloques.push({ tipo: 'p', pagina: l.pagina, tramos, nivel: 0, tam: l.tam, pie: true });
+      if (marca) numero = n;
+    } else ultimo.tramos = unir(ultimo.tramos, l.tramos, vocabulario);
+    pagina = l.pagina;
+  }
+  return bloques;
+}
+
 /** `extras` son las imágenes y tablas de cada página, con su altura. */
 export function armarBloques(
   paginas: Linea[][],
@@ -156,10 +200,12 @@ export function armarBloques(
   cuerpo: number,
   marcadores: EntradaMarcador[],
 ): Bloque[] {
+  for (const l of paginas.flat()) for (const t of l.tramos) if (t.sup) t.pagina = l.pagina;
+  const pies = separarPies(paginas, cuerpo);
   const lineas = paginas.flat();
   marcarMargenes(lineas);
   const vocabulario = new Map<string, number>();
-  for (const l of lineas) {
+  for (const l of [...lineas, ...pies]) {
     for (const p of textoDe(l)
       .toLowerCase()
       .match(/\p{L}+(?:-\p{L}+)*/gu) ?? []) {
@@ -233,6 +279,11 @@ export function armarBloques(
   cerrar();
   pendientes.forEach((_, n) => soltar(n, Infinity));
   asignarNiveles(bloques, marcadores);
+  for (const pie of armarPies(pies, vocabulario)) {
+    let i = bloques.length;
+    while (i && bloques[i - 1].pagina > pie.pagina) i--;
+    bloques.splice(i, 0, pie);
+  }
   return bloques;
 }
 
