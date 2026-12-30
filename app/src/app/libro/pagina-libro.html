@@ -100,7 +100,12 @@
       </div>
       <div class="datos">
         @if (editandoDatos()) {
-          <form (submit)="$event.preventDefault(); guardarDatos(l, t.value, a.value)">
+          <form
+            (submit)="
+              $event.preventDefault();
+              guardarDatos(l, t.value, a.value, fin()?.nativeElement?.value)
+            "
+          >
             <label>Título <input #t required maxlength="300" [value]="l.titulo" /></label>
             <label>Autor <input #a maxlength="200" [value]="l.autor" /></label>
             @if (l.formato === 'papel') {
@@ -116,6 +121,12 @@
                   (input)="paginas.set(pag.value)"
               /></label>
             }
+            @if (leido(l)) {
+              <label
+                >Lo terminaste el
+                <input #fin type="date" min="1900-01-01" [max]="hoy" [value]="dia(l)"
+              /></label>
+            }
             <div class="acciones">
               <button type="submit" class="principal">Guardar</button>
               <button type="button" (click)="editandoDatos.set(false)">Cancelar</button>
@@ -129,13 +140,16 @@
             </p>
           }
         }
+        @if (l.saga; as g) {
+          <p>{{ g.nombre }}, {{ g.numero.includes('-') ? 'libros' : 'libro' }} {{ g.numero }}</p>
+        }
         <p class="suave">{{ tipo(l) }}. {{ estado(l) }}</p>
         <div class="acciones">
           @if (l.formato !== 'papel') {
             <a class="boton" [routerLink]="['/leer', l.id]">{{ accion(l) }}</a>
           }
           <button type="button" (click)="alternarLeido(l)">
-            {{ l.terminado ? 'Marcar como no leído' : 'Marcar como leído' }}
+            {{ leido(l) ? 'Marcar como no leído' : 'Marcar como leído' }}
           </button>
         </div>
 

@@ -1,9 +1,21 @@
-import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+  untracked,
+  ElementRef,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Barra } from '../comun/barra';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
-import { Libro, estadoDe, formatoActivo } from '../datos/libro';
+import { Libro, estadoDe, formatoActivo, estaLeido } from '../datos/libro';
+import { claveDia } from '../datos/diario';
+import { leerDia } from '../datos/goodreads';
 import { cambiarPaginas, leerPaginas } from '../datos/papel';
 import { ConvertirEpub } from './convertir-epub';
 import { ElegirTapa } from './elegir-tapa';
@@ -41,8 +53,12 @@ export class PaginaLibro {
   /** Color que se está eligiendo: se ve en el libro, pero todavía no se guardó. */
   protected readonly prueba = signal<Pick<Libro, 'colorLomo' | 'colorHojas'>>({});
   protected readonly libro3d = viewChild(Libro3d);
+  protected readonly fin = viewChild<ElementRef<HTMLInputElement>>('fin');
   protected readonly formatos = ['pdf', 'epub'] as const;
   protected readonly activo = formatoActivo;
+  protected readonly leido = estaLeido;
+  protected readonly hoy = claveDia(new Date());
+  protected readonly dia = (l: Libro) => (l.terminado ? claveDia(new Date(l.terminado)) : '');
   protected readonly notas = [1, 2, 3, 4, 5];
   protected readonly libro = computed(() =>
     this.biblioteca.libros().find((l) => l.id === this.id()),
@@ -58,6 +74,12 @@ export class PaginaLibro {
   constructor() {
     const movimiento = inject(Movimiento);
     effect(() => movimiento.viaja.set(this.id()));
+    // en una importación grande no se consulta cada libro: se completa el que se mira
+    effect(() => {
+      const id = this.id();
+      const pendiente = this.libro()?.goodreads && !this.cargando();
+      if (pendiente) untracked(() => this.biblioteca.completarAlVer(id));
+    });
     this.biblioteca
       .cargar()
       .catch(() => undefined)
@@ -97,7 +119,9 @@ export class PaginaLibro {
   protected estado(l: Libro): string {
     const e = estadoDe(l);
     if (e === 'leido')
-      return `Lo terminaste el ${new Date(l.terminado!).toLocaleDateString('es-AR')}`;
+      return l.terminado
+        ? `Lo terminaste el ${new Date(l.terminado).toLocaleDateString('es-AR')}`
+        : 'Leído, sin fecha';
     if (e === 'pendiente') return 'Sin empezar';
     const porcentaje =
       l.formato !== 'papel' || l.paginas ? `Vas por el ${Math.floor(l.avance * 100)}%` : '';
@@ -115,8 +139,10 @@ export class PaginaLibro {
     this.editandoDatos.set(true);
   }
 
-  protected guardarDatos(l: Libro, titulo: string, autor: string): void {
+  protected guardarDatos(l: Libro, titulo: string, autor: string, dia?: string): void {
+    const fecha = dia && dia !== this.dia(l) ? leerDia(dia) : undefined;
     void this.biblioteca.cambiarDatos(l, {
+      ...(fecha && { terminado: fecha, leidoSinFecha: undefined }),
       titulo: titulo.trim() || l.titulo,
       autor: autor.trim(),
       ...(l.formato === 'papel' && cambiarPaginas(l, leerPaginas(this.paginas()))),
@@ -134,7 +160,7 @@ export class PaginaLibro {
   }
 
   protected alternarLeido(l: Libro): void {
-    this.cambiar({ terminado: l.terminado ? undefined : Date.now() });
+    this.cambiar({ terminado: estaLeido(l) ? undefined : Date.now(), leidoSinFecha: undefined });
   }
 
   protected async quitar(): Promise<void> {

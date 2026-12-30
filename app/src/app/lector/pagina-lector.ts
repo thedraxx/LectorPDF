@@ -5,7 +5,7 @@ import { Icono } from '../comun/icono';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
-import { Formato, Libro, Lugar } from '../datos/libro';
+import { Formato, Libro, Lugar, estaLeido } from '../datos/libro';
 import { LETRA, Preferencias } from '../datos/preferencias';
 import { Nota } from './notas';
 import { Vista } from './vista';
@@ -20,6 +20,7 @@ import { VistaPdf } from './vista-pdf';
   host: { '(document:keydown)': 'teclear($event)' },
 })
 export class PaginaLector {
+  protected readonly leido = estaLeido;
   readonly id = input.required<string>();
   private readonly biblioteca = inject(Biblioteca);
   private readonly titulo = inject(Title);
@@ -96,7 +97,10 @@ export class PaginaLector {
 
   /** Lo decide quien lee: abrir una nota al final del libro no es terminarlo. */
   protected async terminar(): Promise<void> {
-    await this.biblioteca.actualizar(this.id(), { terminado: Date.now() });
+    await this.biblioteca.actualizar(this.id(), {
+      terminado: Date.now(),
+      leidoSinFecha: undefined,
+    });
     await this.router.navigate(['/libro', this.id()]);
   }
 

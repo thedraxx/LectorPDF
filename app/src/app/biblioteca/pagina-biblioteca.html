@@ -116,7 +116,9 @@
           {{
             sinBuscar().length === 1
               ? 'el libro que falta'
-              : 'los ' + sinBuscar().length + ' que faltan'
+              : tanda().length < sinBuscar().length
+                ? tanda().length + ' de los ' + sinBuscar().length + ' que faltan'
+                : 'los ' + sinBuscar().length + ' que faltan'
           }}
         </button>
       }

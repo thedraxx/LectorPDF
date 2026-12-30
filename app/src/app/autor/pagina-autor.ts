@@ -19,6 +19,7 @@ import {
 } from '../datos/autores';
 import { BaseLocal } from '../datos/base-local';
 import { Biblioteca } from '../datos/biblioteca';
+import { estaLeido } from '../datos/libro';
 
 const TREINTA_DIAS = 30 * 24 * 3600 * 1000;
 /** Obras que se ven antes de pedir el resto. */
@@ -63,7 +64,7 @@ export class PaginaAutor {
           (mismoAutor(l.autor, this.nombre()) || mismoAutor(l.autor, this.ficha()?.nombre ?? '')),
       ),
   );
-  protected readonly leidos = computed(() => this.libros().filter((l) => l.terminado).length);
+  protected readonly leidos = computed(() => this.libros().filter(estaLeido).length);
   protected readonly promedio = computed(() => {
     const notas = this.libros().flatMap((l) => l.puntaje ?? []);
     return notas.length

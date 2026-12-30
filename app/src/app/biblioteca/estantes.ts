@@ -7,6 +7,9 @@ export interface Estante {
   libros: Libro[];
 }
 
+/** Es un estante propio, pero nadie quiere verlo primero. */
+export const ABANDONADOS = 'Abandonados';
+
 const NOMBRES: Record<Estado, string> = {
   leyendo: 'Leyendo',
   pendiente: 'Por leer',
@@ -23,13 +26,15 @@ export function armarEstantes(libros: Libro[]): Estante[] {
     else if (l.estante) propios.set(l.estante, [...(propios.get(l.estante) ?? []), l]);
     else porEstado[estadoDe(l)].push(l);
   }
+  const ordenados = [...propios]
+    .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+    .map(([nombre, l]) => ({ clave: `propio-${nombre}`, nombre, libros: l }));
   return [
-    ...[...propios]
-      .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
-      .map(([nombre, l]) => ({ clave: `propio-${nombre}`, nombre, libros: l })),
+    ...ordenados.filter((e) => e.nombre !== ABANDONADOS),
     ...(['leyendo', 'pendiente', 'leido'] as const)
       .map((e) => ({ clave: e as string, nombre: NOMBRES[e], libros: porEstado[e] }))
       .filter((e) => e.libros.length),
+    ...ordenados.filter((e) => e.nombre === ABANDONADOS),
     ...(prestados.length ? [{ clave: 'prestados', nombre: 'Prestados', libros: prestados }] : []),
   ];
 }

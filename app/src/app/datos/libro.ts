@@ -6,6 +6,12 @@ export interface Sinopsis {
   enlace: string;
 }
 
+export interface Saga {
+  nombre: string;
+  /** "1", "2.5" o "1-3" si reúne varios. */
+  numero: string;
+}
+
 export interface Libro {
   /** SHA-256 del archivo, para que no entre dos veces. En los de papel es al azar. */
   id: string;
@@ -53,6 +59,12 @@ export interface Libro {
   color?: string;
   /** Fecha en que se marcó como leído. */
   terminado?: number;
+  /** Se leyó, pero no se sabe cuándo: no cuenta en ningún año. */
+  leidoSinFecha?: boolean;
+  saga?: Saga;
+  isbn?: string;
+  /** Número del libro en Goodreads, si se importó de ahí. */
+  goodreads?: string;
   /** De 1 a 5. */
   puntaje?: number;
   estante?: string;
@@ -78,7 +90,7 @@ export function cambioDeFormato(l: Libro, f: Formato): Partial<Libro> {
     leyendoEn: f,
     posicion: undefined,
     lugar: undefined,
-    avance: l.terminado ? 0 : l.avance,
+    avance: estaLeido(l) ? 0 : l.avance,
   };
 }
 
@@ -88,10 +100,12 @@ export const aceptaTapa = (l: Libro) =>
 
 export const faltaBuscar = (l: Libro) => !l.buscado && !!l.autor.trim() && !!l.titulo.trim();
 
+export const estaLeido = (l: Libro) => !!l.terminado || !!l.leidoSinFecha;
+
 export type Estado = 'leyendo' | 'pendiente' | 'leido';
 
 export function estadoDe(l: Libro): Estado {
-  if (l.terminado) return 'leido';
+  if (estaLeido(l)) return 'leido';
   return l.abierto ? 'leyendo' : 'pendiente';
 }
 

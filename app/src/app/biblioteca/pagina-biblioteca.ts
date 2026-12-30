@@ -36,6 +36,8 @@ export class PaginaBiblioteca {
   );
   protected readonly encontrados = computed(() => buscar(this.libros(), this.busqueda()));
   protected readonly sinBuscar = computed(() => this.libros().filter(faltaBuscar));
+  /** De a pocos: cada libro son varias consultas a sitios gratuitos. */
+  protected readonly tanda = computed(() => this.sinBuscar().slice(0, 50));
   protected readonly estantes = computed(() => armarEstantes(this.encontrados()));
 
   constructor() {
@@ -50,15 +52,16 @@ export class PaginaBiblioteca {
   }
 
   protected async completar(): Promise<void> {
-    const total = this.sinBuscar().length;
-    const n = await this.biblioteca.completarVarios(this.sinBuscar().map((l) => l.id));
+    const total = this.tanda().length;
+    const habia = this.sinBuscar().length;
+    const n = await this.biblioteca.completarVarios(this.tanda().map((l) => l.id));
     const faltan = this.sinBuscar().length;
     const resultado =
       n === total
         ? 'Listo: se encontraron datos para todos.'
         : `Se encontraron datos para ${n} de ${total}. En el resto, revisá el título y el autor.`;
     this.biblioteca.avisos.set([
-      faltan === total
+      faltan === habia
         ? 'No se pudo consultar internet. Revisá tu conexión y probá de nuevo.'
         : resultado,
     ]);

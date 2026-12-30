@@ -36,6 +36,7 @@ export function unificar(libros: Libro[]): Union[] {
       epub: e.id,
       marcas: e.marcas,
       terminado: pdf.terminado ?? e.terminado,
+      leidoSinFecha: pdf.leidoSinFecha ?? e.leidoSinFecha,
       puntaje: pdf.puntaje ?? e.puntaje,
       estante: pdf.estante ?? e.estante,
       contratapa: pdf.contratapa ?? e.contratapa,

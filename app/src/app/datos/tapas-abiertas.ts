@@ -96,6 +96,41 @@ async function anchoDe(blob: Blob): Promise<number> {
   }
 }
 
+export interface DocIsbn {
+  title: string;
+  cover_i?: number;
+  isbn?: string[];
+  editions?: { docs?: { title: string; cover_i?: number; isbn?: string[] }[] };
+}
+
+/** La tapa de la edición exacta o, si no vino, la del mismo libro en otra edición. */
+export function elegirPorIsbn(docs: DocIsbn[], isbns: string[]): Map<string, number> {
+  const ediciones = docs.flatMap((d) => d.editions?.docs ?? []);
+  return new Map(
+    isbns.flatMap((isbn): [string, number][] => {
+      const tapa =
+        ediciones.find((e) => e.isbn?.includes(isbn) && e.cover_i)?.cover_i ??
+        docs.find((d) => d.isbn?.includes(isbn) && d.cover_i)?.cover_i;
+      return tapa && tapa > 0 ? [[isbn, tapa]] : [];
+    }),
+  );
+}
+
+/** Una sola consulta para varios libros: Open Library pide no hacerlas de a una. */
+export async function tapasPorIsbn(isbns: string[]): Promise<Map<string, number>> {
+  const r = await pedir<{ docs?: DocIsbn[] }>(OPEN_LIBRARY, {
+    q: `isbn:(${isbns.join(' OR ')})`,
+    fields: 'key,title,cover_i,isbn,editions,editions.title,editions.cover_i,editions.isbn',
+    limit: '100',
+  });
+  return elegirPorIsbn(r.docs ?? [], isbns);
+}
+
+export async function bajarTapaUtil(tapa: number): Promise<Blob | undefined> {
+  const blob = await bajarTapa(tapa);
+  return blob && (await anchoDe(blob)) >= ANCHO_MINIMO ? blob : undefined;
+}
+
 /** Todas las tapas de las ediciones del libro, para elegir a mano. */
 export async function listarTapas(titulo: string, autor: string): Promise<number[]> {
   const docs = await buscarDocs(titulo, autor);

@@ -1,13 +1,13 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Biblioteca } from '../datos/biblioteca';
-import { Libro } from '../datos/libro';
+import { Libro, estaLeido } from '../datos/libro';
 import { anotarPagina, leerPaginas } from '../datos/papel';
 
 /** Avance y préstamo de un libro en papel. */
 @Component({
   selector: 'app-seguir-papel',
   template: `
-    @if (!libro().terminado) {
+    @if (!leido()) {
       <form (submit)="$event.preventDefault(); anotar(p.value)">
         <label for="pagina">Voy por la página</label>
         <input
@@ -65,6 +65,7 @@ import { anotarPagina, leerPaginas } from '../datos/papel';
 })
 export class SeguirPapel {
   readonly libro = input.required<Libro>();
+  protected readonly leido = computed(() => estaLeido(this.libro()));
   private readonly biblioteca = inject(Biblioteca);
   protected readonly prestando = signal(false);
   protected readonly desde = computed(() =>

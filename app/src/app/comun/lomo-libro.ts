@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { tintaSobre } from '../datos/color';
-import { Libro } from '../datos/libro';
+import { Libro, estaLeido } from '../datos/libro';
 import { urlDeBlob } from './url-de-blob';
 
 /** Medidas estables a partir de la huella, para que el estante no sea uniforme. */
@@ -19,7 +19,7 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
     } @else {
       <span class="titulo">{{ libro().titulo }}</span>
     }
-    @if (!acostado() && libro().avance > 0 && !libro().terminado) {
+    @if (!acostado() && libro().avance > 0 && !leido()) {
       <span class="cinta"></span>
     }
   `,
@@ -108,6 +108,7 @@ export function medidas(l: Libro): { alto: number; grosor: number } {
 })
 export class LomoLibro {
   readonly libro = input.required<Libro>();
+  protected readonly leido = computed(() => estaLeido(this.libro()));
   readonly acostado = input(false);
   protected readonly color = computed(
     () => this.libro().colorLomo ?? this.libro().color ?? '#1f3a5f',

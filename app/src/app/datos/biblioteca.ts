@@ -13,12 +13,15 @@ import {
 } from './libro';
 import { DatosPapel, crearPapel } from './papel';
 import { Preferencias } from './preferencias';
-import { buscarSinopsis, buscarTapa } from './tapas-abiertas';
+import { PlanImportacion, crearLibros } from './goodreads';
+import { bajarTapaUtil, buscarSinopsis, buscarTapa, tapasPorIsbn } from './tapas-abiertas';
 import { tituloDeArchivo } from './tapa-automatica';
 import { unificar } from './unificar';
 
 /** Subirlo hace que se vuelvan a leer la tapa y el título de los libros guardados. */
 const REVISION = 1;
+/** Libros por consulta al buscar portadas por ISBN. */
+const TANDA = 20;
 
 export interface Resultado {
   agregados: number;
@@ -30,7 +33,12 @@ export class Biblioteca {
   private readonly base = inject(BaseLocal);
   private readonly preferencias = inject(Preferencias);
   /** De dónde salen los datos de internet. Las pruebas lo reemplazan. */
-  fuentes = { tapa: buscarTapa, sinopsis: buscarSinopsis };
+  fuentes = {
+    tapa: buscarTapa,
+    sinopsis: buscarSinopsis,
+    isbn: tapasPorIsbn,
+    bajar: bajarTapaUtil,
+  };
   private readonly lista = signal<Libro[]>([]);
   private carga?: Promise<void>;
   readonly agregando = signal(false);
@@ -155,6 +163,69 @@ export class Biblioteca {
     return libro;
   }
 
+  /** Guarda lo planeado y devuelve cómo deshacerlo. */
+  async importar(plan: PlanImportacion, conEtiquetas: boolean): Promise<() => Promise<void>> {
+    const nuevos = crearLibros(plan.nuevos, conEtiquetas).map((l) => ({
+      ...l,
+      revision: REVISION,
+    }));
+    const antes = new Map(this.lista().map((l) => [l.id, l]));
+    const cambiados = plan.completar.flatMap(({ id, cambios }) => {
+      const l = antes.get(id);
+      return l ? [{ ...l, ...cambios }] : [];
+    });
+    await this.base.guardarFichas([...nuevos, ...cambiados]);
+    const cambio = new Map(cambiados.map((l) => [l.id, l]));
+    this.lista.update((l) => [...l.map((x) => cambio.get(x.id) ?? x), ...nuevos]);
+    void navigator.storage?.persist?.().catch(() => false);
+    if (this.preferencias.enLinea()) void this.portadasPorIsbn(nuevos);
+    return async () => {
+      const ids = new Set(nuevos.map((l) => l.id));
+      for (const { id, cambios } of plan.completar) {
+        const l = antes.get(id);
+        const previo = Object.fromEntries(
+          Object.keys(cambios).map((k) => [k, l?.[k as keyof Libro]]),
+        );
+        await this.actualizar(id, previo);
+      }
+      await this.base.quitarFichas([...ids]);
+      this.lista.update((l) => l.filter((x) => !ids.has(x.id)));
+    };
+  }
+
+  /** Portadas de una importación. La sinopsis se busca recién al abrir cada ficha. */
+  private async portadasPorIsbn(libros: Libro[]): Promise<void> {
+    const conIsbn = libros.filter((l) => l.isbn);
+    this.buscando.update((n) => n + conIsbn.length);
+    const turno = this.cola.then(async () => {
+      for (let i = 0; i < conIsbn.length; i += TANDA) {
+        const tanda = conIsbn.slice(i, i + TANDA);
+        const tapas = await this.fuentes
+          .isbn(tanda.map((l) => l.isbn!))
+          .catch(() => new Map<string, number>());
+        await Promise.all(tanda.map((l) => this.ponerPortada(l.id, tapas.get(l.isbn!))));
+        this.buscando.update((n) => n - tanda.length);
+      }
+    });
+    this.cola = turno;
+    await turno;
+  }
+
+  private async ponerPortada(id: string, numero: number | undefined): Promise<void> {
+    const sigue = () => this.lista().find((l) => l.id === id);
+    if (!numero || !sigue()) return;
+    const tapa = await this.fuentes.bajar(numero).catch(() => undefined);
+    const color = tapa && (await colorDeTapa(tapa));
+    const l = sigue();
+    if (!tapa || !l || l.tapa || l.tapaFija) return;
+    await this.actualizar(id, {
+      tapa,
+      tapaEditada: true,
+      tapaAutomatica: true,
+      color: color ?? l.color,
+    }).catch(() => undefined);
+  }
+
   async abrir(id: string): Promise<{ libro: Libro; datos: ArrayBuffer; formato: Formato } | null> {
     await this.cargar();
     const guardado = this.lista().find((l) => l.id === id);
@@ -183,6 +254,10 @@ export class Biblioteca {
     if (otro) this.completarSiCorresponde([l.id]);
   }
 
+  completarAlVer(id: string): void {
+    if (this.preferencias.enLinea()) void this.completar(id).catch(() => undefined);
+  }
+
   private completarSiCorresponde(ids: string[]): void {
     if (this.preferencias.enLinea()) void this.completarVarios(ids);
   }
@@ -208,7 +283,10 @@ export class Biblioteca {
     const antes = actual();
     if (!antes || !faltaBuscar(antes)) return false;
     const [tapa, sinopsis] = await Promise.allSettled([
-      aceptaTapa(antes) ? this.fuentes.tapa(antes.titulo, antes.autor) : undefined,
+      // la que se encontró por ISBN es la de esa edición: no hay una mejor
+      aceptaTapa(antes) && !(antes.isbn && antes.tapa)
+        ? this.fuentes.tapa(antes.titulo, antes.autor)
+        : undefined,
       this.fuentes.sinopsis(antes.titulo, antes.autor),
     ]);
     // mientras buscaba, pudo cambiar el título, la tapa o quitar el libro

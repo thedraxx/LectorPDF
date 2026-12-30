@@ -70,6 +70,17 @@ export class BaseLocal {
     await (await this.db).put('libros', libro, libro.id);
   }
 
+  /** Todo o nada: una importación a medias no se podría deshacer. */
+  async guardarFichas(libros: Libro[]): Promise<void> {
+    const tx = (await this.db).transaction('libros', 'readwrite');
+    await Promise.all([...libros.map((l) => tx.store.put(l, l.id)), tx.done]);
+  }
+
+  async quitarFichas(ids: string[]): Promise<void> {
+    const tx = (await this.db).transaction('libros', 'readwrite');
+    await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
+  }
+
   async autor(clave: string): Promise<Autor | undefined> {
     return (await this.db).get('autores', clave);
   }

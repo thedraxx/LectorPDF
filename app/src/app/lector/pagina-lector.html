@@ -203,7 +203,7 @@
         <span>{{ lugar()?.lugar || 'Abriendo…' }}</span><span>{{ porcentaje() }}%</span>
       </p>
     </div>
-    @if ((lugar()?.avance ?? 0) >= 1 && !a.libro.terminado) {
+    @if ((lugar()?.avance ?? 0) >= 1 && !leido(a.libro)) {
       <button type="button" class="principal" animate.enter="surge" (click)="terminar()">
         Marcar como leído
       </button>

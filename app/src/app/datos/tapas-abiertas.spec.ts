@@ -93,6 +93,7 @@ describe('portada automática', () => {
     const b = TestBed.inject(Biblioteca);
     await b.cargar();
     b.fuentes = {
+      ...b.fuentes,
       tapa: async () => imagen('internet'),
       sinopsis: async () => ({ texto: 's', enlace: 'e' }),
     };
@@ -122,6 +123,7 @@ describe('portada automática', () => {
   it('sin conexión deja el libro como estaba y lo reintenta después', async () => {
     const { b, ver } = await preparar({});
     b.fuentes = {
+      ...b.fuentes,
       tapa: () => Promise.reject(new Error('red')),
       sinopsis: () => Promise.reject(new Error('red')),
     };
