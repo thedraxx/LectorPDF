@@ -3,13 +3,14 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Biblioteca } from '../datos/biblioteca';
 import { Preferencias } from '../datos/preferencias';
 import { Icono } from './icono';
+import { Escanear } from './escanear';
 import { ImportarGoodreads } from './importar-goodreads';
 import { NuevoPapel } from './nuevo-papel';
 
 /** Navegación: arriba en pantallas grandes, abajo en el celular. */
 @Component({
   selector: 'app-barra',
-  imports: [RouterLink, RouterLinkActive, Icono, ImportarGoodreads, NuevoPapel],
+  imports: [RouterLink, RouterLinkActive, Icono, Escanear, ImportarGoodreads, NuevoPapel],
   host: { '(document:keydown.escape)': 'menu.set(false)' },
   template: `
     <nav aria-label="Principal">
@@ -43,7 +44,12 @@ import { NuevoPapel } from './nuevo-papel';
           <div class="fuera" (click)="menu.set(false)"></div>
           <div class="menu" animate.enter="brota" animate.leave="se-cierra">
             <button type="button" (click)="menu.set(false); selector.click()">PDF o EPUB</button>
-            <button type="button" (click)="menu.set(false); papel.set(true)">Libro en papel</button>
+            <button type="button" (click)="menu.set(false); escanear.set(true)">
+              Escanear código de barras
+            </button>
+            <button type="button" (click)="menu.set(false); papel.set(true)">
+              Libro en papel, a mano
+            </button>
             <button type="button" (click)="menu.set(false); goodreads.set(true)">
               Importar de Goodreads
             </button>
@@ -61,6 +67,9 @@ import { NuevoPapel } from './nuevo-papel';
     </nav>
     @if (papel()) {
       <app-nuevo-papel (cerrado)="papel.set(false)" />
+    }
+    @if (escanear()) {
+      <app-escanear (cerrado)="escanear.set(false)" />
     }
     @if (goodreads()) {
       <app-importar-goodreads (cerrado)="goodreads.set(false)" />
@@ -219,6 +228,7 @@ export class Barra {
   protected readonly menu = signal(false);
   protected readonly papel = signal(false);
   protected readonly goodreads = signal(false);
+  protected readonly escanear = signal(false);
 
   protected elegir(entrada: HTMLInputElement): void {
     const archivos = Array.from(entrada.files ?? []);

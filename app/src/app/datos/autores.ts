@@ -252,7 +252,7 @@ export async function buscarFicha(nombre: string, articulo?: string): Promise<Fi
   };
 }
 
-const conMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+export const conMayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Wikipedia ordena los artículos por parecido; de esos quedan solo los escritores. */
 export async function buscarParecidos(articulo: string): Promise<Parecido[]> {

@@ -32,6 +32,7 @@ Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/public
 - `src/app/datos/tapas-abiertas.ts`: portada y sinopsis de cada libro, desde Open Library y Wikipedia
 - `src/app/datos/copia.ts`: copia de seguridad en un ZIP, con `biblioteca.json` y los libros con su nombre
 - `src/app/datos/goodreads.ts`: importación del CSV de Goodreads
+- `src/app/datos/codigo-de-barras.ts` e `isbn.ts`: lector de códigos (zxing-wasm) y búsqueda por ISBN
 - `src/app/comun/`: tapa, lomo, barra de navegación, íconos y animaciones (`movimiento.ts`)
 - `src/app/conversor/`: convierte PDF a EPUB dentro del navegador. `leer-pagina.ts` saca letras e imágenes, `renglones.ts` y `bloques.ts` rearman el texto y `epub.ts` escribe el archivo
 - `src/app/lector/`: pantalla de lectura. `vista-pdf.ts` usa PDF.js y `vista-epub.ts` usa epub.js; las dos cumplen la interfaz `Vista`

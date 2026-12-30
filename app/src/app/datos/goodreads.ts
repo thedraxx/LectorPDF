@@ -206,8 +206,6 @@ export function crearLibros(
     return {
       ...libro,
       ...(g.goodreads && { goodreads: g.goodreads }),
-      ...(g.saga && { saga: g.saga }),
-      ...(g.isbn && { isbn: g.isbn }),
       ...(g.puntaje && { puntaje: g.puntaje }),
       ...((g.estante ?? etiqueta) && { estante: g.estante ?? etiqueta }),
       ...(g.estado !== 'pendiente' && { abierto: g.leido ?? agregado }),
