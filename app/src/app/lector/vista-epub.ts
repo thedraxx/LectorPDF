@@ -16,9 +16,11 @@ import { Biblioteca } from '../datos/biblioteca';
 import { abrirEpub } from '../datos/formatos';
 import { EntradaIndice, Libro, Lugar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
+import { Subrayado, cssDe } from '../datos/subrayados';
 import { Nota, esMarca, limpiarNota } from './notas';
-import { buscarEnDocumento, fragmentosDe } from './ubicar';
-import { Vista } from './vista';
+import { buscarEnDocumento, fragmentosDe, soloLetras } from './ubicar';
+import { conPalabrasEnteras, marcoDe, rangoDelTexto, textoDeRango } from './marcar';
+import { Anclado, Seleccion, Tocado, Vista } from './vista';
 
 const TEMAS = {
   claro: { fondo: '#ffffff', tinta: '#16283d', enlace: '#1f5fa8' },
@@ -52,6 +54,10 @@ export class VistaEpub implements Vista {
   readonly tecla = output<KeyboardEvent>();
   readonly nota = output<Nota | null>();
   readonly salto = output<void>();
+  readonly subrayados = input<Subrayado[]>([]);
+  readonly seleccion = output<Seleccion | null>();
+  readonly tocado = output<Tocado>();
+  readonly anclado = output<Anclado>();
   readonly indice = signal<EntradaIndice[]>([]);
   readonly saltable = signal(false);
 
@@ -68,6 +74,8 @@ export class VistaEpub implements Vista {
   private alMedir?: () => void;
   /** Hay un cambio de capítulo en curso. */
   private ocupada = false;
+  /** Lo que ya está dibujado: el lugar y el color de cada subrayado. */
+  private readonly dibujados = new Map<string, { cfi: string; color: string }>();
 
   constructor() {
     afterNextRender(() => void this.abrir());
@@ -82,6 +90,13 @@ export class VistaEpub implements Vista {
       if (!vista) return;
       vista.themes.select(tema);
       vista.themes.fontSize(`${letra}%`);
+      // el texto se reacomoda en tandas, según cuánto tarden la letra y las imágenes
+      for (const ms of [50, 300, 900]) setTimeout(() => this.reacomodar(), ms);
+    });
+    effect(() => {
+      const vista = this.vista();
+      const lista = this.subrayados();
+      if (vista) this.pintar(vista, lista);
     });
   }
 
@@ -186,6 +201,114 @@ export class VistaEpub implements Vista {
     });
   }
 
+  irAlSubrayado(s: Subrayado): void {
+    if (s.epub) return this.irA(s.epub);
+    void this.ubicar(this.epub!, s.avance, [soloLetras(s.texto)]).then((cfi) => {
+      if (cfi && !this.destruida) this.irA(cfi);
+    });
+  }
+
+  soltarSeleccion(): void {
+    for (const c of this.abiertos()) c.window.getSelection()?.removeAllRanges();
+  }
+
+  /** Los capítulos que están cargados ahora. */
+  private abiertos(): Contents[] {
+    // los tipos de epub.js dicen que es uno solo, pero devuelve una lista
+    return (this.vista()?.getContents() ?? []) as unknown as Contents[];
+  }
+
+  private pintar(vista: Rendition, lista: Subrayado[]): void {
+    const vigentes = new Map(lista.map((s) => [s.id, s]));
+    for (const [id, d] of this.dibujados) {
+      const s = vigentes.get(id);
+      if (s?.epub === d.cfi && s.color === d.color) continue;
+      vista.annotations.remove(d.cfi, 'highlight');
+      this.dibujados.delete(id);
+    }
+    for (const s of lista) {
+      if (!s.epub || this.dibujados.has(s.id)) continue;
+      this.dibujados.set(s.id, { cfi: s.epub, color: s.color });
+      vista.annotations.highlight(s.epub, {}, undefined, 'subrayado', {
+        fill: cssDe(s.color),
+        'fill-opacity': '0.38',
+        'mix-blend-mode': 'normal',
+      });
+    }
+    this.abiertos().forEach((c) => this.anclar(c));
+  }
+
+  /** epub.js no vuelve a ubicar los colores cuando cambia el tamaño de la letra. */
+  private reacomodar(): void {
+    if (this.destruida) return;
+    const vistas = this.vista()?.views() as unknown as
+      { forEach(f: (v: { pane?: { render(): void } }) => void): void } | undefined;
+    vistas?.forEach((v) => v.pane?.render());
+  }
+
+  /** Busca en este capítulo los subrayados que se hicieron en el PDF. */
+  private anclar(contenido: Contents): void {
+    for (const s of this.subrayados()) {
+      const rango = !s.epub && rangoDelTexto(contenido.document.body, s.texto);
+      if (rango) this.anclado.emit({ id: s.id, anclas: { epub: contenido.cfiFromRange(rango) } });
+    }
+  }
+
+  private escucharSeleccion(contenido: Contents): void {
+    const doc = contenido.document;
+    let espera: ReturnType<typeof setTimeout>;
+    doc.addEventListener('selectionchange', () => {
+      clearTimeout(espera);
+      const elegido = doc.getSelection();
+      if (!elegido || elegido.isCollapsed) return this.seleccion.emit(null);
+      // mientras se arrastra cambia todo el tiempo
+      espera = setTimeout(() => {
+        const s = doc.getSelection();
+        if (this.destruida || !s?.rangeCount || s.isCollapsed) return;
+        const rango = conPalabrasEnteras(s.getRangeAt(0));
+        const texto = textoDeRango(rango);
+        const marco = this.marcoDeRango(rango);
+        if (texto && marco)
+          this.seleccion.emit({ texto, marco, anclas: { epub: contenido.cfiFromRange(rango) } });
+      }, 220);
+    });
+    doc.addEventListener('click', (e) => {
+      if (e.defaultPrevented || (e.target as Element).closest?.('a[href]')) return;
+      if (!doc.getSelection()?.isCollapsed) return;
+      // los últimos quedan arriba
+      for (const s of [...this.subrayados()].reverse()) {
+        const rango = s.epub && this.rangoEn(contenido, s.epub);
+        if (!rango) continue;
+        const adentro = [...rango.getClientRects()].some(
+          (r) =>
+            e.clientX >= r.left &&
+            e.clientX <= r.right &&
+            e.clientY >= r.top &&
+            e.clientY <= r.bottom,
+        );
+        const marco = adentro && this.marcoDeRango(rango);
+        if (marco) return this.tocado.emit({ id: s.id, marco });
+      }
+    });
+  }
+
+  private rangoEn(contenido: Contents, cfi: string): Range | null {
+    const indice = (contenido as unknown as { sectionIndex: number }).sectionIndex;
+    if (this.epub?.spine.get(cfi)?.index !== indice) return null;
+    try {
+      return contenido.range(cfi);
+    } catch {
+      return null;
+    }
+  }
+
+  private marcoDeRango(rango: Range) {
+    const m =
+      rango.startContainer.ownerDocument!.defaultView!.frameElement!.getBoundingClientRect();
+    const ventana = this.marco().nativeElement.getBoundingClientRect();
+    return marcoDe(rango.getClientRects(), ventana, m.left, m.top);
+  }
+
   irAlAvance(avance: number): void {
     if (this.saltable()) this.irA(this.epub!.locations.cfiFromPercentage(avance));
   }
@@ -225,12 +348,17 @@ export class VistaEpub implements Vista {
       vista.on('relocated', (l: Location) => {
         if (this.enMovimiento) return;
         this.ultimo = l;
+        this.reacomodar();
         this.avisar();
         this.alMedir?.();
       });
       vista.on('keydown', (e: KeyboardEvent) => this.tecla.emit(e));
       this.escucharDeslizar(vista);
-      vista.hooks.content.register((c: Contents) => this.activarEnlaces(c));
+      vista.hooks.content.register((c: Contents) => {
+        this.activarEnlaces(c);
+        this.escucharSeleccion(c);
+        this.anclar(c);
+      });
 
       const { posicion, avance, marcas } = this.libro();
       if (marcas) {
@@ -241,7 +369,7 @@ export class VistaEpub implements Vista {
       const ubicar = !posicion && avance > 0;
       if (ubicar && !marcas) await this.calcularMarcas(epub);
       if (this.destruida) return;
-      const inicio = ubicar ? await this.ubicar(epub, avance) : posicion;
+      const inicio = ubicar ? await this.ubicar(epub, avance, this.libro().fragmentos) : posicion;
       if (this.destruida) return;
       await vista.display(inicio).catch(() => vista.display());
       if (this.destruida) return;
@@ -257,9 +385,13 @@ export class VistaEpub implements Vista {
   }
 
   /** Busca en el EPUB lo que se estaba leyendo en el PDF. Si no aparece, usa el porcentaje. */
-  private async ubicar(epub: Book, avance: number): Promise<string | undefined> {
+  private async ubicar(
+    epub: Book,
+    avance: number,
+    fragmentos: string[] = [],
+  ): Promise<string | undefined> {
     const { spineItems } = epub.spine as unknown as { spineItems: { index: number }[] };
-    for (const f of this.libro().fragmentos ?? []) {
+    for (const f of fragmentos) {
       const hallados: string[] = [];
       for (const { index } of spineItems) {
         const seccion = epub.spine.get(index);
@@ -390,6 +522,8 @@ export class VistaEpub implements Vista {
       const dx = e.changedTouches[0].screenX - x;
       const dy = e.changedTouches[0].screenY - y;
       if (Math.abs(dx) < 50 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      // estaba eligiendo texto, no pasando de hoja
+      if (this.abiertos().some((c) => !c.window.getSelection()?.isCollapsed)) return;
       if (dx < 0) this.siguiente();
       else this.anterior();
     });

@@ -24,6 +24,15 @@
       }
       <button
         type="button"
+        class="redondo"
+        aria-label="Subrayados y notas"
+        [attr.aria-expanded]="panel() === 'notas'"
+        (click)="alternar('notas')"
+      >
+        <app-icono nombre="notas" />
+      </button>
+      <button
+        type="button"
         class="redondo letras"
         aria-label="Apariencia"
         [attr.aria-expanded]="panel() === 'ajustes'"
@@ -40,6 +49,10 @@
         [libro]="a.libro"
         [datos]="a.datos"
         [zoom]="zoom()"
+        [subrayados]="subrayados()"
+        (seleccion)="seleccion.set($event)"
+        (tocado)="tocar($event)"
+        (anclado)="anclar($event)"
         (movido)="mover($event)"
         (fallo)="fallar()"
         (nota)="verNota($event)"
@@ -49,6 +62,10 @@
       <app-vista-epub
         [libro]="a.libro"
         [datos]="a.datos"
+        [subrayados]="subrayados()"
+        (seleccion)="seleccion.set($event)"
+        (tocado)="tocar($event)"
+        (anclado)="anclar($event)"
         (movido)="mover($event)"
         (fallo)="fallar()"
         (nota)="verNota($event)"
@@ -83,6 +100,80 @@
       </aside>
     }
   }
+  @if (seleccion()) {
+    @if (lugarSeleccion(); as g) {
+      <!-- sin foco: tocar un botón no tiene que soltar el texto elegido -->
+      <div
+        class="barrita"
+        role="toolbar"
+        aria-label="Texto elegido"
+        animate.enter="brota"
+        [style.left.px]="g.x"
+        [style.width.px]="g.ancho"
+        [style.transform-origin]="g.origen"
+        [style.top.px]="g.arriba ? null : g.y"
+        [style.bottom.px]="g.arriba ? g.y : null"
+        (pointerdown)="$event.preventDefault()"
+        (mousedown)="$event.preventDefault()"
+      >
+        @for (c of colores; track c.valor) {
+          <button
+            type="button"
+            class="color"
+            [style.background]="c.css"
+            [attr.aria-label]="'Subrayar en ' + c.nombre.toLowerCase()"
+            (click)="subrayar(c.valor)"
+          ></button>
+        }
+        <button type="button" (click)="anotarSeleccion()">Nota</button>
+        <button type="button" (click)="copiar()">Copiar</button>
+      </div>
+    }
+  }
+  @if (editado(); as s) {
+    @if (lugarEditado(); as g) {
+      <div class="fuera" (click)="cerrarEditado(s.id, texto.value)"></div>
+      <div
+        class="nota edicion"
+        role="dialog"
+        aria-label="Subrayado"
+        animate.enter="brota"
+        [style.left.px]="g.x"
+        [style.width.px]="g.ancho"
+        [style.max-height.px]="g.alto"
+        [style.transform-origin]="g.origen"
+        [style.top.px]="g.arriba ? null : g.y"
+        [style.bottom.px]="g.arriba ? g.y : null"
+      >
+        <div class="fila">
+          @for (c of colores; track c.valor) {
+            <button
+              type="button"
+              class="color"
+              [style.background]="c.css"
+              [attr.aria-label]="c.nombre"
+              [attr.aria-pressed]="s.color === c.valor"
+              (click)="cambiar(s.id, { color: c.valor })"
+            ></button>
+          }
+          <button type="button" class="borrar" (click)="borrar(s.id)">Borrar</button>
+        </div>
+        <textarea
+          #texto
+          rows="3"
+          maxlength="5000"
+          aria-label="Nota"
+          placeholder="Escribí una nota"
+          [value]="s.nota ?? ''"
+          (change)="anotar(s, texto.value)"
+          (keydown.escape)="cerrarEditado(s.id, texto.value)"
+        ></textarea>
+        <button type="button" class="principal" (click)="cerrarEditado(s.id, texto.value)">
+          Listo
+        </button>
+      </div>
+    }
+  }
   @if (regreso(); as r) {
     <button type="button" class="regreso" animate.enter="surge" (click)="volver(r)">
       <app-icono nombre="volver" />Volver a donde estaba
@@ -100,6 +191,29 @@
           <li [style.padding-left.rem]="e.nivel">
             <button type="button" (click)="irA(e.destino)">{{ e.titulo }}</button>
           </li>
+        }
+      </ul>
+    </nav>
+  }
+  @if (panel() === 'notas') {
+    <nav aria-label="Subrayados y notas" animate.enter="desliza" animate.leave="se-va">
+      @if (avisoNotas()) {
+        <p role="alert" class="vacias">{{ avisoNotas() }}</p>
+      }
+      <ul>
+        @for (s of enOrden(); track s.id) {
+          <li>
+            <button type="button" class="cita" (click)="verSubrayado(s)">
+              <span class="tira" [style.background]="css(s.color)"></span>
+              <span class="pasaje">{{ s.texto }}</span>
+              @if (s.nota) {
+                <strong>{{ s.nota }}</strong>
+              }
+              <small>{{ s.lugar }}</small>
+            </button>
+          </li>
+        } @empty {
+          <li class="vacias">Elegí un pasaje del libro para subrayarlo o escribir una nota.</li>
         }
       </ul>
     </nav>

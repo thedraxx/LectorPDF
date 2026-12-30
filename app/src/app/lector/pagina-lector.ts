@@ -6,10 +6,12 @@ import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
 import { Formato, Libro, Lugar, estaLeido } from '../datos/libro';
+import { COLORES, ColorSubrayado, Subrayado, cssDe, enOrden } from '../datos/subrayados';
 import { LETRA, Preferencias } from '../datos/preferencias';
 import { Ritmo, decirTiempo, minutosRestantes, sumarPaso } from '../datos/ritmo';
 import { Nota } from './notas';
-import { Vista } from './vista';
+import { Marco } from './marcar';
+import { Anclado, Seleccion, Tocado, Vista } from './vista';
 import { VistaEpub } from './vista-epub';
 import { VistaPdf } from './vista-pdf';
 
@@ -23,6 +25,8 @@ import { VistaPdf } from './vista-pdf';
 export class PaginaLector {
   protected readonly leido = estaLeido;
   readonly id = input.required<string>();
+  /** Subrayado que hay que mostrar al abrir. */
+  readonly subrayado = input<string>();
   private readonly biblioteca = inject(Biblioteca);
   private readonly titulo = inject(Title);
   private readonly router = inject(Router);
@@ -44,27 +48,32 @@ export class PaginaLector {
   protected readonly error = signal('');
   protected readonly lugar = signal<Lugar | null>(null);
   protected readonly zoom = signal(1);
-  protected readonly panel = signal<'indice' | 'ajustes' | null>(null);
+  protected readonly panel = signal<'indice' | 'notas' | 'ajustes' | null>(null);
   protected readonly nota = signal<Nota | null>(null);
   protected readonly regreso = signal<Lugar | null>(null);
   private hojasDesdeElSalto = 0;
   private espera?: ReturnType<typeof setTimeout>;
-  /** El globo va del lado donde hay más lugar, sin salirse de la pantalla. */
-  protected readonly lugarNota = computed(() => {
-    const m = this.nota()?.marco;
-    if (!m) return null;
-    const ancho = Math.min(384, innerWidth - 24);
-    const x = Math.min(Math.max((m.left + m.right - ancho) / 2, 12), innerWidth - ancho - 12);
-    const arriba = m.top > innerHeight / 2;
-    return {
-      ancho,
-      x,
-      arriba,
-      y: arriba ? innerHeight - m.top + 8 : m.bottom + 8,
-      alto: (arriba ? m.top : innerHeight - m.bottom) - 24,
-      origen: `${(m.left + m.right) / 2 - x}px ${arriba ? '100%' : '0'}`,
-    };
-  });
+
+  protected readonly colores = COLORES;
+  protected readonly css = cssDe;
+  protected readonly seleccion = signal<Seleccion | null>(null);
+  private readonly tocado = signal<Tocado | null>(null);
+  private ultimoColor: ColorSubrayado = 'amarillo';
+  /** Dónde ir al terminar de abrir, una sola vez. */
+  private pendiente = true;
+  protected readonly subrayados = computed(
+    () => this.biblioteca.libros().find((l) => l.id === this.id())?.subrayados ?? [],
+  );
+  protected readonly enOrden = computed(() => enOrden(this.subrayados()));
+  protected readonly editado = computed(() =>
+    this.subrayados().find((s) => s.id === this.tocado()?.id),
+  );
+  protected readonly lugarNota = computed(() => ubicarGlobo(this.nota()?.marco, 384));
+  protected readonly lugarEditado = computed(() => ubicarGlobo(this.tocado()?.marco, 352));
+  protected readonly lugarSeleccion = computed(() =>
+    // en el celular, el menú del sistema aparece arriba de lo elegido
+    ubicarGlobo(this.seleccion()?.marco, 300, matchMedia('(pointer: coarse)').matches),
+  );
   private readonly pdf = viewChild(VistaPdf);
   private readonly epub = viewChild(VistaEpub);
   protected readonly vista = computed<Vista | undefined>(() => this.pdf() ?? this.epub());
@@ -74,6 +83,13 @@ export class PaginaLector {
     const movimiento = inject(Movimiento);
     effect(() => movimiento.viaja.set(this.id()));
     effect(() => void this.abrir(this.id()));
+    effect(() => {
+      const vista = this.vista();
+      const s = this.subrayados().find((x) => x.id === this.subrayado());
+      if (!vista || !s || !this.lugar() || !this.pendiente) return;
+      this.pendiente = false;
+      vista.irAlSubrayado(s);
+    });
   }
 
   private async abrir(id: string): Promise<void> {
@@ -98,6 +114,10 @@ export class PaginaLector {
     if (lugar.posicion === this.regreso()?.posicion) this.regreso.set(null);
     const antes = this.lugar();
     this.lugar.set(lugar);
+    if (antes && lugar.posicion !== antes.posicion) {
+      this.seleccion.set(null);
+      this.tocado.set(null);
+    }
     const ahora = Date.now();
     const segundos = (ahora - this.ultimoPaso) / 1000;
     if (this.ultimoPaso) {
@@ -153,7 +173,82 @@ export class PaginaLector {
     this.vista()?.irA(r.posicion);
   }
 
-  protected alternar(panel: 'indice' | 'ajustes'): void {
+  protected subrayar(color: ColorSubrayado, conNota = false): void {
+    const s = this.seleccion();
+    if (!s) return;
+    this.ultimoColor = color;
+    const nuevo: Subrayado = {
+      id: crypto.randomUUID(),
+      texto: s.texto,
+      color,
+      creado: Date.now(),
+      avance: this.lugar()?.avance ?? 0,
+      lugar: this.lugar()?.lugar ?? '',
+      ...s.anclas,
+    };
+    this.seleccion.set(null);
+    this.vista()?.soltarSeleccion();
+    this.guardar((l) => [...l, nuevo]);
+    if (conNota) this.tocado.set({ id: nuevo.id, marco: s.marco });
+  }
+
+  protected anotarSeleccion(): void {
+    this.subrayar(this.ultimoColor, true);
+  }
+
+  protected async copiar(): Promise<void> {
+    await navigator.clipboard?.writeText(this.seleccion()?.texto ?? '').catch(() => undefined);
+    this.seleccion.set(null);
+    this.vista()?.soltarSeleccion();
+  }
+
+  protected tocar(t: Tocado): void {
+    this.seleccion.set(null);
+    this.tocado.set(t);
+  }
+
+  protected cambiar(id: string, cambios: Partial<Subrayado>): void {
+    if (cambios.color) this.ultimoColor = cambios.color;
+    this.guardar((l) => l.map((s) => (s.id === id ? { ...s, ...cambios } : s)));
+  }
+
+  protected cerrarEditado(id: string, nota: string): void {
+    const s = this.editado();
+    if (s?.id === id) this.anotar(s, nota);
+    this.tocado.set(null);
+  }
+
+  protected anotar(s: Subrayado, nota: string): void {
+    const limpia = nota.trim() || undefined;
+    if (limpia !== s.nota) this.cambiar(s.id, { nota: limpia });
+  }
+
+  protected borrar(id: string): void {
+    this.tocado.set(null);
+    this.guardar((l) => l.filter((s) => s.id !== id));
+  }
+
+  /** El lugar en este formato se encontró por el texto: se guarda para no buscarlo más. */
+  protected anclar(a: Anclado): void {
+    this.cambiar(a.id, a.anclas);
+  }
+
+  protected verSubrayado(s: Subrayado): void {
+    this.panel.set(null);
+    this.marcarRegreso();
+    this.vista()?.irAlSubrayado(s);
+  }
+
+  private guardar(cambio: (l: Subrayado[]) => Subrayado[]): void {
+    void this.biblioteca
+      .cambiarSubrayados(this.id(), cambio)
+      .catch(() =>
+        this.avisoNotas.set('No se pudo guardar. Puede faltar espacio en el navegador.'),
+      );
+  }
+  protected readonly avisoNotas = signal('');
+
+  protected alternar(panel: 'indice' | 'notas' | 'ajustes'): void {
     this.panel.update((p) => (p === panel ? null : panel));
   }
 
@@ -170,13 +265,32 @@ export class PaginaLector {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       this.nota.set(null);
+      this.tocado.set(null);
       return this.panel.set(null);
     }
     // la barra de avance ya usa las flechas
-    if ((e.target as Element | null)?.tagName === 'INPUT' || this.panel()) return;
+    if ((e.target as Element | null)?.matches?.('input, textarea') || this.panel()) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') this.vista()?.siguiente();
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') this.vista()?.anterior();
     else return;
     e.preventDefault();
   }
+}
+
+/** El globo va del lado donde hay más lugar, sin salirse de la pantalla. */
+function ubicarGlobo(m: Marco | undefined, maximo: number, abajo = false) {
+  if (!m) return null;
+  const ancho = Math.min(maximo, innerWidth - 24);
+  const x = Math.min(Math.max((m.left + m.right - ancho) / 2, 12), innerWidth - ancho - 12);
+  const arriba = abajo ? innerHeight - m.bottom < 150 : m.top > innerHeight / 2;
+  // un pasaje largo puede ocupar toda la pantalla: el globo queda encima, pero a la vista
+  const y = Math.min(arriba ? innerHeight - m.top + 8 : m.bottom + 8, innerHeight - 170);
+  return {
+    ancho,
+    x,
+    arriba,
+    y,
+    alto: innerHeight - y - 16,
+    origen: `${(m.left + m.right) / 2 - x}px ${arriba ? '100%' : '0'}`,
+  };
 }

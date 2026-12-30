@@ -15,6 +15,7 @@ import { DatosPapel, crearPapel } from './papel';
 import { Preferencias } from './preferencias';
 import { PlanImportacion, crearLibros } from './goodreads';
 import { bajarTapaUtil, buscarSinopsis, buscarTapa, tapasPorIsbn } from './tapas-abiertas';
+import { Subrayado } from './subrayados';
 import { tituloDeArchivo } from './tapa-automatica';
 import { unificar } from './unificar';
 
@@ -309,6 +310,13 @@ export class Biblioteca {
     }
   }
 
+  async cambiarSubrayados(id: string, cambio: (l: Subrayado[]) => Subrayado[]): Promise<void> {
+    const nuevo = await this.base.cambiar(id, (l) => ({ subrayados: cambio(l.subrayados ?? []) }));
+    if (!nuevo) return;
+    const { subrayados } = nuevo;
+    this.lista.update((l) => l.map((x) => (x.id === id ? { ...x, subrayados } : x)));
+  }
+
   completarAlVer(id: string): void {
     if (this.preferencias.enLinea()) void this.completar(id).catch(() => undefined);
   }
@@ -402,6 +410,9 @@ export class Biblioteca {
         ? { posicion: undefined, lugar: undefined }
         : cambioDeFormato(actual, 'epub');
     await this.actualizar(pdf.id, { ...cambios, marcas: undefined });
+    if (actual.subrayados?.length) {
+      await this.cambiarSubrayados(pdf.id, (l) => l.map((s) => ({ ...s, epub: undefined })));
+    }
   }
 
   async elegirFormato(l: Libro, formato: Formato): Promise<void> {

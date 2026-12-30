@@ -246,7 +246,7 @@
         </label>
 
         @if (quitando()) {
-          <p>¿Quitar este libro? También se borran tu avance y tu puntaje.</p>
+          <p>¿Quitar este libro? También se borran tu avance, tu puntaje y tus notas.</p>
           <div class="acciones">
             <button type="button" (click)="quitar()">Quitar libro</button>
             <button type="button" (click)="quitando.set(false)">Conservar</button>
@@ -264,6 +264,7 @@
         }
       </div>
     </div>
+    <app-notas-libro [libro]="l" />
     @if (eligiendo()) {
       <app-elegir-tapa
         [titulo]="l.titulo"

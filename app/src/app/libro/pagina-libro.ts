@@ -20,6 +20,7 @@ import { claveDia } from '../datos/diario';
 import { leerDia } from '../datos/goodreads';
 import { cambiarPaginas, leerPaginas } from '../datos/papel';
 import { ConvertirEpub } from './convertir-epub';
+import { NotasLibro } from './notas-libro';
 import { ElegirTapa } from './elegir-tapa';
 import { EditorTapa } from './editor-tapa';
 import { LOMO, TAPA } from './encuadre';
@@ -35,7 +36,16 @@ type ConFoto = keyof typeof TITULOS;
 
 @Component({
   selector: 'app-pagina-libro',
-  imports: [RouterLink, Barra, Libro3d, EditorTapa, ElegirTapa, ConvertirEpub, SeguirPapel],
+  imports: [
+    RouterLink,
+    Barra,
+    Libro3d,
+    EditorTapa,
+    ElegirTapa,
+    ConvertirEpub,
+    NotasLibro,
+    SeguirPapel,
+  ],
   templateUrl: './pagina-libro.html',
   styleUrl: './pagina-libro.css',
 })

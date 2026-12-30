@@ -1,4 +1,5 @@
 import type { Marca, Ritmo } from './ritmo';
+import type { Subrayado } from './subrayados';
 
 export type Formato = 'pdf' | 'epub';
 
@@ -73,6 +74,7 @@ export interface Libro {
   goodreads?: string;
   /** De 1 a 5. */
   puntaje?: number;
+  subrayados?: Subrayado[];
   estante?: string;
   /** Lugar elegido a mano. Vale solo mientras el libro siga en ese estante. */
   orden?: { en: string; n: number };

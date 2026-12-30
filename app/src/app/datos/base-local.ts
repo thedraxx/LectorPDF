@@ -53,6 +53,16 @@ export class BaseLocal {
     return nuevo;
   }
 
+  /** Como `actualizar`, pero a partir de lo que hay guardado en ese momento. */
+  async cambiar(id: string, cambio: (l: Libro) => Partial<Libro>): Promise<Libro | undefined> {
+    const tx = (await this.db).transaction('libros', 'readwrite');
+    const actual = await tx.store.get(id);
+    const nuevo = actual && { ...actual, ...cambio(actual) };
+    if (nuevo) await tx.store.put(nuevo, id);
+    await tx.done;
+    return nuevo;
+  }
+
   async sumarTiempo(dia: string, segundos: number): Promise<void> {
     const tx = (await this.db).transaction('diario', 'readwrite');
     await tx.store.put(((await tx.store.get(dia)) ?? 0) + segundos, dia);

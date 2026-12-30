@@ -102,3 +102,30 @@ canvas {
   inset: -8px;
   content: '';
 }
+
+/* un solo nivel de transparencia: donde se tocan dos renglones no queda más oscuro */
+.capa-marcas {
+  position: absolute;
+  inset: 0;
+  opacity: 0.38;
+  pointer-events: none;
+}
+.capa-marcas ::ng-deep i {
+  position: absolute;
+  border-radius: 2px;
+}
+.capa-texto ::ng-deep br::selection {
+  background: transparent;
+}
+.capa-texto ::ng-deep .fin-del-texto {
+  position: absolute;
+  inset: 100% 0 0;
+  cursor: default;
+  user-select: none;
+}
+.capa-texto.eligiendo ::ng-deep .fin-del-texto {
+  top: 0;
+}
+.capa-texto ::ng-deep :is(span, br) {
+  z-index: 1;
+}
