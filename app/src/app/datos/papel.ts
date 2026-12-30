@@ -1,4 +1,5 @@
 import { Estado, Libro, Saga } from './libro';
+import { Marca, sumarMarca } from './ritmo';
 
 export interface DatosPapel {
   titulo: string;
@@ -48,10 +49,16 @@ export function crearPapel(d: DatosPapel, ahora = Date.now()): Libro {
 }
 
 /** Cambios al anotar por qué página va. Sin el total se guarda la página, pero no hay porcentaje. */
-export function anotarPagina(pagina: number, paginas: number | undefined): Partial<Libro> {
+export function anotarPagina(
+  pagina: number,
+  paginas: number | undefined,
+  anotadas?: Marca[],
+  ahora = Date.now(),
+): Partial<Libro> {
   const p = paginas ? Math.min(pagina, paginas) : pagina;
   return {
     posicion: String(p),
+    anotadas: sumarMarca(anotadas, ahora, p),
     avance: paginas ? p / paginas : 0,
     lugar: paginas ? `Página ${p} de ${paginas}` : `Página ${p}`,
   };
@@ -59,5 +66,8 @@ export function anotarPagina(pagina: number, paginas: number | undefined): Parti
 
 /** Cambios al corregir la cantidad de páginas: el avance se vuelve a calcular. */
 export function cambiarPaginas(l: Libro, paginas: number | undefined): Partial<Libro> {
-  return { paginas, ...(l.posicion && anotarPagina(Number(l.posicion), paginas)) };
+  return {
+    paginas,
+    ...(l.posicion && { ...anotarPagina(Number(l.posicion), paginas), anotadas: l.anotadas }),
+  };
 }

@@ -16,13 +16,17 @@ describe('libros en papel', () => {
   });
 
   it('calcula el avance y no pasa del final', () => {
-    expect(anotarPagina(150, 600)).toEqual({
+    expect(anotarPagina(150, 600)).toMatchObject({
       posicion: '150',
       avance: 0.25,
       lugar: 'Página 150 de 600',
     });
     expect(anotarPagina(900, 600)).toMatchObject({ posicion: '600', avance: 1 });
-    expect(anotarPagina(40, undefined)).toEqual({ posicion: '40', avance: 0, lugar: 'Página 40' });
+    expect(anotarPagina(40, undefined)).toMatchObject({
+      posicion: '40',
+      avance: 0,
+      lugar: 'Página 40',
+    });
   });
 
   it('recalcula al corregir las páginas', () => {

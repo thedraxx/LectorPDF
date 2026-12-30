@@ -5,6 +5,7 @@ import { Movimiento } from '../comun/movimiento';
 import { LomoLibro } from '../comun/lomo-libro';
 import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
+import { decirMeta } from '../datos/ritmo';
 import { Preferencias } from '../datos/preferencias';
 import { resumir, ultimosDias } from './resumen';
 
@@ -39,6 +40,14 @@ export class PaginaAnio {
   protected readonly faltan = computed(
     () => this.preferencias.meta() - this.resumen().leidos.length,
   );
+
+  protected readonly comoVoy = computed(() =>
+    decirMeta(this.resumen().leidos.length, this.preferencias.meta()),
+  );
+  protected readonly porDia = computed(() => {
+    const { minutos, dias } = this.resumen();
+    return dias ? Math.round(minutos / dias) : 0;
+  });
 
   constructor() {
     void this.biblioteca.cargar().catch(() => undefined);

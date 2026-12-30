@@ -200,7 +200,11 @@
         (change)="saltar(barra)"
       />
       <p>
-        <span>{{ lugar()?.lugar || 'Abriendo…' }}</span><span>{{ porcentaje() }}%</span>
+        <span>{{ lugar()?.lugar || 'Abriendo…' }}</span>
+        @if (falta(); as f) {
+          <span class="falta">{{ f }}<span class="largo"> para terminar</span></span>
+        }
+        <span>{{ porcentaje() }}%</span>
       </p>
     </div>
     @if ((lugar()?.avance ?? 0) >= 1 && !leido(a.libro)) {

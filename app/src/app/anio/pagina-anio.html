@@ -87,6 +87,9 @@
               [value]="resumen().leidos.length"
               aria-label="Avance de la meta"
             ></progress>
+            @if (comoVoy(); as texto) {
+              <p class="suave voy">{{ texto }}</p>
+            }
           }
         </div>
       }
@@ -100,6 +103,12 @@
           <dt>Días con lectura</dt>
           <dd>{{ resumen().dias }}</dd>
         </div>
+        @if (porDia()) {
+          <div>
+            <dt>Por día de lectura</dt>
+            <dd>{{ porDia() }} min</dd>
+          </div>
+        }
         <div>
           <dt>Puntaje promedio</dt>
           <dd>{{ promedio() ?? 'Sin puntajes' }}</dd>

@@ -7,6 +7,7 @@ import { TapaLibro } from '../comun/tapa-libro';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe, faltaBuscar } from '../datos/libro';
 import { Preferencias } from '../datos/preferencias';
+import { armarSagas } from '../datos/sagas';
 import { CopiaSeguridad } from './copia-seguridad';
 import { armarEstantes, buscar } from './estantes';
 
@@ -38,6 +39,11 @@ export class PaginaBiblioteca {
   protected readonly sinBuscar = computed(() => this.libros().filter(faltaBuscar));
   /** De a pocos: cada libro son varias consultas a sitios gratuitos. */
   protected readonly tanda = computed(() => this.sinBuscar().slice(0, 50));
+  /** Con un solo libro no hay orden que mostrar. */
+  protected readonly sagas = computed(() =>
+    armarSagas(this.libros()).filter((s) => s.libros.length > 1),
+  );
+  protected readonly todasLasSagas = signal(false);
   protected readonly estantes = computed(() => armarEstantes(this.encontrados()));
 
   constructor() {

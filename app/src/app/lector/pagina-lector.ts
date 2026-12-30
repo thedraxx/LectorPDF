@@ -7,6 +7,7 @@ import { Biblioteca } from '../datos/biblioteca';
 import { Diario } from '../datos/diario';
 import { Formato, Libro, Lugar, estaLeido } from '../datos/libro';
 import { LETRA, Preferencias } from '../datos/preferencias';
+import { Ritmo, decirTiempo, minutosRestantes, sumarPaso } from '../datos/ritmo';
 import { Nota } from './notas';
 import { Vista } from './vista';
 import { VistaEpub } from './vista-epub';
@@ -27,6 +28,12 @@ export class PaginaLector {
   private readonly router = inject(Router);
   private readonly diario = inject(Diario);
   private ultimoPaso = 0;
+  private readonly ritmo = signal<Ritmo | undefined>(undefined);
+  protected readonly falta = computed(() => {
+    const libro = this.abierto()?.libro;
+    const m = libro && minutosRestantes({ ...libro, ritmo: this.ritmo() }, this.lugar()?.avance);
+    return m ? decirTiempo(m) : '';
+  });
   protected readonly preferencias = inject(Preferencias);
   protected readonly letra = LETRA;
   protected readonly abierto = signal<{
@@ -74,6 +81,7 @@ export class PaginaLector {
       const abierto = await this.biblioteca.abrir(id);
       if (!abierto) return this.error.set('Este libro no está en tu biblioteca.');
       this.titulo.setTitle(`${abierto.libro.titulo}, LectorPDF`);
+      this.ritmo.set(abierto.libro.ritmo);
       this.abierto.set(abierto);
     } catch {
       this.error.set('No se pudo leer la biblioteca de este navegador.');
@@ -88,11 +96,16 @@ export class PaginaLector {
       if (++this.hojasDesdeElSalto > 5) this.regreso.set(null);
     }
     if (lugar.posicion === this.regreso()?.posicion) this.regreso.set(null);
+    const antes = this.lugar();
     this.lugar.set(lugar);
     const ahora = Date.now();
-    if (this.ultimoPaso) this.diario.anotar((ahora - this.ultimoPaso) / 1000);
+    const segundos = (ahora - this.ultimoPaso) / 1000;
+    if (this.ultimoPaso) {
+      this.diario.anotar(segundos);
+      if (antes) this.ritmo.update((r) => sumarPaso(r, segundos, antes.avance, lugar.avance));
+    }
     this.ultimoPaso = ahora;
-    void this.biblioteca.actualizar(this.id(), lugar);
+    void this.biblioteca.actualizar(this.id(), { ...lugar, ritmo: this.ritmo() });
   }
 
   /** Lo decide quien lee: abrir una nota al final del libro no es terminarlo. */

@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estaLeido } from '../datos/libro';
 import { anotarPagina, leerPaginas } from '../datos/papel';
+import { proyectar } from '../datos/ritmo';
 
 /** Avance y préstamo de un libro en papel. */
 @Component({
@@ -26,6 +27,9 @@ import { anotarPagina, leerPaginas } from '../datos/papel';
         }
         <button type="submit" class="principal">Anotar</button>
       </form>
+      @if (proyeccion(); as texto) {
+        <p>{{ texto }}</p>
+      }
     }
     @if (libro().prestado; as x) {
       <div class="linea">
@@ -66,6 +70,13 @@ import { anotarPagina, leerPaginas } from '../datos/papel';
 export class SeguirPapel {
   readonly libro = input.required<Libro>();
   protected readonly leido = computed(() => estaLeido(this.libro()));
+  protected readonly proyeccion = computed(() => {
+    const p = proyectar(this.libro());
+    if (!p) return '';
+    const n = Math.max(1, Math.round(p.porDia));
+    const dia = new Date(p.termina).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+    return `Vas a unas ${n} ${n === 1 ? 'página' : 'páginas'} por día. A este ritmo lo terminás cerca del ${dia}.`;
+  });
   private readonly biblioteca = inject(Biblioteca);
   protected readonly prestando = signal(false);
   protected readonly desde = computed(() =>
@@ -83,7 +94,10 @@ export class SeguirPapel {
   protected anotar(texto: string): void {
     const pagina = leerPaginas(texto);
     if (pagina)
-      this.cambiar({ ...anotarPagina(pagina, this.libro().paginas), abierto: Date.now() });
+      this.cambiar({
+        ...anotarPagina(pagina, this.libro().paginas, this.libro().anotadas),
+        abierto: Date.now(),
+      });
   }
 
   protected prestar(a: string): void {

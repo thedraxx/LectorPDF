@@ -1,3 +1,5 @@
+import type { Marca, Ritmo } from './ritmo';
+
 export type Formato = 'pdf' | 'epub';
 
 export interface Sinopsis {
@@ -62,6 +64,10 @@ export interface Libro {
   /** Se leyó, pero no se sabe cuándo: no cuenta en ningún año. */
   leidoSinFecha?: boolean;
   saga?: Saga;
+  /** Velocidad de lectura medida en la app. */
+  ritmo?: Ritmo;
+  /** Páginas anotadas de un libro en papel, para calcular el ritmo. */
+  anotadas?: Marca[];
   isbn?: string;
   /** Número del libro en Goodreads, si se importó de ahí. */
   goodreads?: string;

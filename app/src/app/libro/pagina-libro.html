@@ -103,11 +103,28 @@
           <form
             (submit)="
               $event.preventDefault();
-              guardarDatos(l, t.value, a.value, fin()?.nativeElement?.value)
+              guardarDatos(l, t.value, a.value, sn.value, sg.value, fin()?.nativeElement?.value)
             "
           >
             <label>Título <input #t required maxlength="300" [value]="l.titulo" /></label>
             <label>Autor <input #a maxlength="200" [value]="l.autor" /></label>
+            <div class="saga">
+              <label
+                >Saga
+                <input
+                  #sn
+                  maxlength="120"
+                  list="sagas"
+                  placeholder="Opcional"
+                  [value]="l.saga?.nombre ?? ''"
+              /></label>
+              <label>Número <input #sg maxlength="9" [value]="l.saga?.numero ?? ''" /></label>
+              <datalist id="sagas">
+                @for (s of sagas(); track s.clave) {
+                  <option [value]="s.nombre"></option>
+                }
+              </datalist>
+            </div>
             @if (l.formato === 'papel') {
               <label
                 >Páginas
@@ -127,6 +144,9 @@
                 <input #fin type="date" min="1900-01-01" [max]="hoy" [value]="dia(l)"
               /></label>
             }
+            @if (errorDatos()) {
+              <p role="alert">{{ errorDatos() }}</p>
+            }
             <div class="acciones">
               <button type="submit" class="principal">Guardar</button>
               <button type="button" (click)="editandoDatos.set(false)">Cancelar</button>
@@ -141,7 +161,10 @@
           }
         }
         @if (l.saga; as g) {
-          <p>{{ g.nombre }}, {{ g.numero.includes('-') ? 'libros' : 'libro' }} {{ g.numero }}</p>
+          <p>
+            <a [routerLink]="['/saga', g.nombre]">{{ g.nombre }}</a>,
+            {{ g.numero.includes('-') ? 'libros' : 'libro' }} {{ g.numero }}
+          </p>
         }
         <p class="suave">{{ tipo(l) }}. {{ estado(l) }}</p>
         <div class="acciones">
@@ -152,6 +175,12 @@
             {{ leido(l) ? 'Marcar como no leído' : 'Marcar como leído' }}
           </button>
         </div>
+
+        @if (leido(l) && sigue(); as x) {
+          <p>
+            En la saga sigue <a [routerLink]="['/libro', x.id]">{{ x.titulo }}</a>.
+          </p>
+        }
 
         @if (l.sinopsis; as s) {
           <div class="sinopsis">

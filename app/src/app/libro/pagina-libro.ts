@@ -14,6 +14,8 @@ import { Barra } from '../comun/barra';
 import { Movimiento } from '../comun/movimiento';
 import { Biblioteca } from '../datos/biblioteca';
 import { Libro, estadoDe, formatoActivo, estaLeido } from '../datos/libro';
+import { decirTiempo, minutosRestantes } from '../datos/ritmo';
+import { armarSagas, claveDeSaga, leerSaga, queSigue } from '../datos/sagas';
 import { claveDia } from '../datos/diario';
 import { leerDia } from '../datos/goodreads';
 import { cambiarPaginas, leerPaginas } from '../datos/papel';
@@ -46,6 +48,19 @@ export class PaginaLibro {
   protected readonly paginas = signal('');
   protected readonly quitando = signal(false);
   protected readonly editando = signal<{ cara: ConFoto; archivo: File } | null>(null);
+  protected readonly errorDatos = signal('');
+  protected readonly sagas = computed(() => armarSagas(this.biblioteca.libros()));
+  protected readonly sigue = computed(() => {
+    const l = this.libro();
+    const clave = l?.saga && claveDeSaga(l.saga.nombre);
+    return (
+      l &&
+      queSigue(
+        this.sagas().find((s) => s.clave === clave),
+        l,
+      )
+    );
+  });
   protected readonly eligiendo = signal(false);
   protected readonly titulos = TITULOS;
   protected readonly medidas = { tapa: TAPA, contratapa: TAPA, lomo: LOMO };
@@ -125,7 +140,9 @@ export class PaginaLibro {
     if (e === 'pendiente') return 'Sin empezar';
     const porcentaje =
       l.formato !== 'papel' || l.paginas ? `Vas por el ${Math.floor(l.avance * 100)}%` : '';
-    return [porcentaje, l.lugar].filter(Boolean).join(', ') || 'Leyendo';
+    const faltan = minutosRestantes(l);
+    const donde = [porcentaje, l.lugar].filter(Boolean).join(', ') || 'Leyendo';
+    return faltan ? `${donde}. Te falta más o menos: ${decirTiempo(faltan)}` : donde;
   }
 
   protected accion(l: Libro): string {
@@ -136,14 +153,28 @@ export class PaginaLibro {
 
   protected editarDatos(l: Libro): void {
     this.paginas.set(String(l.paginas ?? ''));
+    this.errorDatos.set('');
     this.editandoDatos.set(true);
   }
 
-  protected guardarDatos(l: Libro, titulo: string, autor: string, dia?: string): void {
+  protected guardarDatos(
+    l: Libro,
+    titulo: string,
+    autor: string,
+    nombreSaga: string,
+    numero: string,
+    dia?: string,
+  ): void {
+    const saga = leerSaga(nombreSaga, numero);
+    if (!saga && (nombreSaga.trim() || numero.trim())) {
+      this.errorDatos.set('Para la saga hacen falta el nombre y el número, como 2 o 2,5.');
+      return;
+    }
     const fecha = dia && dia !== this.dia(l) ? leerDia(dia) : undefined;
     void this.biblioteca.cambiarDatos(l, {
       ...(fecha && { terminado: fecha, leidoSinFecha: undefined }),
       titulo: titulo.trim() || l.titulo,
+      saga,
       autor: autor.trim(),
       ...(l.formato === 'papel' && cambiarPaginas(l, leerPaginas(this.paginas()))),
     });

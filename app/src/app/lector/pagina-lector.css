@@ -326,3 +326,20 @@ input[type='range']::-moz-range-thumb {
 .regreso:hover:not(:disabled) {
   background: var(--tinta-suave);
 }
+
+.falta {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .falta::before {
+    content: '≈ ';
+  }
+  .falta .largo {
+    /* sigue estando para los lectores de pantalla */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

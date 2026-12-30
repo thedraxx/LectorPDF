@@ -83,6 +83,26 @@
     } @empty {
       <p class="sin">Ningún libro coincide con “{{ busqueda() }}”.</p>
     }
+    @if (!busqueda() && sagas().length) {
+      <section class="sagas">
+        <h2>Sagas</h2>
+        <ul>
+          @for (s of todasLasSagas() ? sagas() : sagas().slice(0, 6); track s.clave) {
+            <li>
+              <a [routerLink]="['/saga', s.nombre]">
+                <strong>{{ s.nombre }}</strong>
+                <span class="suave">{{ s.leidos }} de {{ s.libros.length }} leídos</span>
+              </a>
+            </li>
+          }
+        </ul>
+        @if (!todasLasSagas() && sagas().length > 6) {
+          <button type="button" (click)="todasLasSagas.set(true)">
+            Ver las {{ sagas().length }}
+          </button>
+        }
+      </section>
+    }
   } @else if (!cargando()) {
     <section class="vacia">
       <h1>Tu estante está vacío</h1>

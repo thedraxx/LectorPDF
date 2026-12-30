@@ -23,5 +23,10 @@ export const routes: Routes = [
     loadComponent: () => import('./autor/pagina-autor').then((m) => m.PaginaAutor),
     title: 'Autor, LectorPDF',
   },
+  {
+    path: 'saga/:nombre',
+    loadComponent: () => import('./saga/pagina-saga').then((m) => m.PaginaSaga),
+    title: 'Saga, LectorPDF',
+  },
   { path: '**', redirectTo: '' },
 ];
