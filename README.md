@@ -14,7 +14,17 @@ El proyecto recién empieza. Hoy funciona el lector web, que también convierte 
 - [x] Subrayados y notas
 - [x] OCR para libros escaneados, en español e inglés
 - [x] Estantería con adornos y vista en 3D
-- [ ] Android y iOS
+- [ ] Cuenta opcional para sincronizar el avance entre dispositivos, sin subir los libros
+- [ ] App para Android y iOS
+
+La app va a reusar el código web y sumar lo que tiene sentido en un teléfono:
+
+- Reconocer un libro por la tapa con la cámara
+- Recordatorios para leer y aviso antes de cortar la racha
+- Widget con el libro actual y su avance
+- Abrir un PDF o EPUB desde otras apps
+- Pasar de página con los botones de volumen, donde el sistema lo permita
+- Guardar los libros como archivos de la app
 
 ## Probar el lector
 

@@ -94,6 +94,16 @@ describe('mueble', () => {
   });
 
   it('sin libros hay un mueble vacío', () => {
-    expect(repartir([])).toEqual({ filas: [], muebles: 1, niveles: 3 });
+    expect(repartir([])).toEqual({ filas: [], muebles: 1, niveles: 2, ancho: MUEBLE.angosto });
+  });
+
+  it('el mueble es chico mientras cada estante entra en una tabla', () => {
+    const con = (n: number) =>
+      repartir([
+        { clave: 'leyendo', nombre: 'Leyendo', piezas: piezas(1) },
+        { clave: 'leido', nombre: 'Leídos', piezas: piezas(n) },
+      ]);
+    expect([con(5).ancho, con(5).niveles]).toEqual([MUEBLE.angosto, 2]);
+    expect([con(30).ancho, con(30).niveles]).toEqual([MUEBLE.ancho, 3]);
   });
 });

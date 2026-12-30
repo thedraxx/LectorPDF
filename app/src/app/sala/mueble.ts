@@ -6,6 +6,8 @@ import { Libro } from '../datos/libro';
 /** Medidas del mueble, en centímetros. */
 export const MUEBLE = {
   ancho: 84,
+  /** Con pocos libros: uno grande se vería vacío. */
+  angosto: 56,
   paso: 28,
   fondo: 23,
   tabla: 2.6,
@@ -48,16 +50,15 @@ export interface Fila {
 const HOLGURA = 0.12;
 const RESPIRO = 2;
 
-/** Reparte los estantes en tablas, y las tablas en muebles. Cada estante empieza en una nueva. */
-export function repartir(
-  estantes: { clave: string; nombre: string; piezas: Pieza[] }[],
-  maximo = 5,
-): {
-  filas: Fila[];
-  muebles: number;
-  niveles: number;
-} {
-  const util = MUEBLE.ancho - 2 * RESPIRO;
+interface PorAcomodar {
+  clave: string;
+  nombre: string;
+  piezas: Pieza[];
+}
+
+/** Cada estante empieza en una tabla nueva. */
+function enTablas(estantes: PorAcomodar[], ancho: number): Omit<Fila, 'mueble' | 'nivel'>[] {
+  const util = ancho - 2 * RESPIRO;
   const filas: Omit<Fila, 'mueble' | 'nivel'>[] = [];
   for (const e of estantes) {
     // los que se están leyendo van de frente, como en la mesa de una librería
@@ -74,24 +75,38 @@ export function repartir(
     for (const pieza of e.piezas) {
       const frente = deFrente && !!pieza.libro;
       const m = pieza.libro && medidaDe(pieza.libro);
-      const ancho = m
-        ? frente
-          ? m.fondo + 2.5
-          : m.ancho
-        : datosDe(pieza.adorno!.tipo).ancho + 1.5;
-      if (x + ancho > util) cerrar();
-      fila.push({ pieza, x: x + ancho / 2, deFrente: frente, apoyo: 0 });
-      x += ancho + HOLGURA;
+      const suyo = m ? (frente ? m.fondo + 2.5 : m.ancho) : datosDe(pieza.adorno!.tipo).ancho + 1.5;
+      if (x + suyo > util) cerrar();
+      fila.push({ pieza, x: x + suyo / 2, deFrente: frente, apoyo: 0 });
+      x += suyo + HOLGURA;
     }
     cerrar();
   }
+  return filas;
+}
+
+/** Reparte los estantes en tablas, y las tablas en muebles de un tamaño que quede bien lleno. */
+export function repartir(
+  estantes: PorAcomodar[],
+  maximo = 5,
+): {
+  filas: Fila[];
+  muebles: number;
+  niveles: number;
+  ancho: number;
+} {
+  let filas = enTablas(estantes, MUEBLE.angosto);
+  const chico = filas.length <= 3 && filas.length === estantes.length;
+  const ancho = chico ? MUEBLE.angosto : MUEBLE.ancho;
+  if (!chico) filas = enTablas(estantes, ancho);
   // muebles parejos: seis tablas son dos de tres, no uno de cinco y otro casi vacío
   const muebles = Math.max(1, Math.ceil(filas.length / maximo));
-  const niveles = Math.max(3, Math.ceil(filas.length / muebles));
+  const niveles = Math.max(chico ? 2 : 3, Math.ceil(filas.length / muebles));
   return {
     filas: filas.map((f, i) => ({ ...f, mueble: Math.floor(i / niveles), nivel: i % niveles })),
     muebles,
     niveles,
+    ancho,
   };
 }
 

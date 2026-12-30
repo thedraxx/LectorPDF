@@ -39,3 +39,9 @@ export function adornosValidos(v: unknown): Adorno[] {
     .slice(0, MAXIMO_ADORNOS)
     .map(({ id, tipo, en, n }) => ({ id, tipo, en, n }));
 }
+
+/** Los que trae la biblioteca al estrenarla. Van al final de su estante, o del primero. */
+export const DE_ENTRADA: readonly Adorno[] = [
+  { id: 'lampara-de-entrada', tipo: 'lampara', en: 'leyendo', n: 99 },
+  { id: 'planta-de-entrada', tipo: 'planta', en: 'leido', n: 99 },
+];

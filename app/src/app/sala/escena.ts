@@ -120,7 +120,7 @@ export class Escena {
   private readonly sueltos = new Map<string, Suelto>();
   private libros = new Map<string, Libro3d>();
   private filas: Fila[] = [];
-  private medida = { muebles: 1, niveles: 3 };
+  private medida = { muebles: 1, niveles: 2, ancho: MUEBLE.angosto as number };
   private tema: Tema = 'oscuro';
   private tareas = new Map<string, (ahora: number) => boolean>();
   private cuadro = 0;
@@ -181,7 +181,7 @@ export class Escena {
     tema: Tema,
   ): Promise<void> {
     const version = ++this.version;
-    const { filas, muebles, niveles } = repartir(
+    const { filas, muebles, niveles, ancho } = repartir(
       estantes,
       // en una pantalla angosta entra mejor un mueble alto que dos bajos
       this.lienzo.clientWidth < this.lienzo.clientHeight ? 7 : 5,
@@ -210,7 +210,7 @@ export class Escena {
     this.sueltos.clear();
     this.libros = porId;
     this.filas = filas;
-    this.medida = { muebles, niveles };
+    this.medida = { muebles, niveles, ancho };
     this.tema = tema;
     this.armarCuarto(madera, tema);
     for (const f of filas) this.llenar(f);
@@ -239,7 +239,7 @@ export class Escena {
       this.yTabla(f.nivel) + MUEBLE.paso - alto / 2 - 1,
       0,
     );
-    const z = this.distancia(MUEBLE.ancho + 6, alto + 16);
+    const z = this.distancia(this.medida.ancho + 6, alto + 16);
     this.volar(mira.clone().add(new Vector3(0, z * 0.08, z)), mira);
   }
 
@@ -291,7 +291,7 @@ export class Escena {
   // --- cuarto y mueble ---
 
   private xMueble = (i: number) =>
-    (i - (this.medida.muebles - 1) / 2) * (MUEBLE.ancho + MUEBLE.lado);
+    (i - (this.medida.muebles - 1) / 2) * (this.medida.ancho + MUEBLE.lado);
   /** Donde apoyan los libros. */
   private yTabla = (nivel: number) =>
     MUEBLE.zocalo + MUEBLE.tabla + (this.medida.niveles - 1 - nivel) * MUEBLE.paso;
@@ -299,7 +299,7 @@ export class Escena {
     return MUEBLE.zocalo + this.medida.niveles * MUEBLE.paso + MUEBLE.tabla;
   }
   private get ancho(): number {
-    return this.medida.muebles * (MUEBLE.ancho + MUEBLE.lado) + MUEBLE.lado;
+    return this.medida.muebles * (this.medida.ancho + MUEBLE.lado) + MUEBLE.lado;
   }
 
   private armarCuarto(tipo: Madera, tema: Tema): void {
@@ -366,27 +366,33 @@ export class Escena {
       poner(
         tabla(lado, alto, f, 'y'),
         mat,
-        -ancho / 2 + lado / 2 + i * (MUEBLE.ancho + lado),
+        -ancho / 2 + lado / 2 + i * (this.medida.ancho + lado),
         alto / 2,
         0,
       );
     for (let i = 0; i < this.medida.muebles; i++) {
       for (let n = 0; n <= this.medida.niveles; n++)
         poner(
-          tabla(MUEBLE.ancho, t, f - 0.5, 'x'),
+          tabla(this.medida.ancho, t, f - 0.5, 'x'),
           mat,
           this.xMueble(i),
           zocalo + n * paso + t / 2,
           0,
         );
-      poner(tabla(MUEBLE.ancho, zocalo, 1.6, 'x'), mat, this.xMueble(i), zocalo / 2, f / 2 - 3);
+      poner(
+        tabla(this.medida.ancho, zocalo, 1.6, 'x'),
+        mat,
+        this.xMueble(i),
+        zocalo / 2,
+        f / 2 - 3,
+      );
     }
     // una cornisa cierra el mueble por arriba
     poner(tabla(ancho + 3, 2, f + 2.6, 'x'), mat, 0, alto + 1, 0.6);
   }
 
   private llenar(f: Fila): void {
-    const [x0, y] = [this.xMueble(f.mueble) - MUEBLE.ancho / 2, this.yTabla(f.nivel)];
+    const [x0, y] = [this.xMueble(f.mueble) - this.medida.ancho / 2, this.yTabla(f.nivel)];
     const frente = MUEBLE.fondo / 2;
     for (const p of f.puestos) {
       if (p.pieza.libro) {
@@ -480,8 +486,8 @@ export class Escena {
   private vistaGeneral(): [Vector3, Vector3] {
     // con muchos muebles, los primeros: el resto se recorre
     const entran = Math.min(this.medida.muebles, this.camara.aspect > 1.2 ? 2 : 1);
-    const w = entran * (MUEBLE.ancho + MUEBLE.lado) + MUEBLE.lado;
-    const x = this.xMueble(0) + ((entran - 1) * (MUEBLE.ancho + MUEBLE.lado)) / 2;
+    const w = entran * (this.medida.ancho + MUEBLE.lado) + MUEBLE.lado;
+    const x = this.xMueble(0) + ((entran - 1) * (this.medida.ancho + MUEBLE.lado)) / 2;
     const mira = new Vector3(x, this.alto * 0.5 + 5, 0);
     const z = this.distancia(w + 14, this.alto + 36);
     return [mira.clone().add(new Vector3(z * 0.1, z * 0.07, z * 0.99)), mira];

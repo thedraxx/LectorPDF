@@ -1,6 +1,6 @@
 import { DOCUMENT, Injectable, effect, inject, signal } from '@angular/core';
 import { Movimiento } from '../comun/movimiento';
-import { Adorno, adornosValidos } from './adornos';
+import { Adorno, DE_ENTRADA, adornosValidos } from './adornos';
 
 export type Tema = 'claro' | 'oscuro';
 export type VistaEstante = 'portadas' | 'lomos';
@@ -36,7 +36,7 @@ export class Preferencias {
   /** Cómo se ven los libros en el estante. */
   readonly estante = signal<VistaEstante>('portadas');
 
-  readonly material = signal<Material>('liso');
+  readonly material = signal<Material>('nogal');
   /** Claves de los estantes en el orden elegido. Vacío es el automático. */
   readonly ordenEstantes = signal<string[]>([]);
   readonly adornos = signal<Adorno[]>([]);
@@ -49,15 +49,27 @@ export class Preferencias {
 
   constructor() {
     const raiz = inject(DOCUMENT).documentElement;
-    this.aplicar(leer());
+    const guardadas = leer();
+    this.aplicar(guardadas);
+    if (!guardadas['amueblada']) this.amueblar();
     effect(() => {
       raiz.dataset['tema'] = this.tema();
       try {
-        localStorage.setItem(CLAVE, JSON.stringify({ ...this.datos(), copia: this.copia() }));
+        localStorage.setItem(
+          CLAVE,
+          JSON.stringify({ ...this.datos(), copia: this.copia(), amueblada: true }),
+        );
       } catch {
         // sin almacenamiento las preferencias duran lo que la pestaña
       }
     });
+  }
+
+  /** Una sola vez: quien no había elegido nada estrena el mueble nuevo. Lo que saque no vuelve. */
+  private amueblar(): void {
+    if (this.adornos().length) return;
+    if (this.material() === 'liso') this.material.set('nogal');
+    this.adornos.set([...DE_ENTRADA]);
   }
 
   datos(): DatosPreferencias {
